@@ -21,8 +21,11 @@ describe('stairsControlPoints', () => {
     const stairs = createStairsPolygon(square, 's1')
     const control = stairsControlPoints(stairs)
     if (!control) throw new Error('expected control points')
-    expect(control.start).not.toBe(stairs.polygon[0])
-    expect(control.start).toEqual(stairs.polygon[0])
+    for (const key of ['start', 'base', 'end'] as const) {
+      const index = key === 'start' ? 0 : key === 'base' ? 1 : 2
+      expect(control[key]).not.toBe(stairs.polygon[index])
+      expect(control[key]).toEqual(stairs.polygon[index])
+    }
   })
 
   it('returns null when there are fewer than three vertices', () => {

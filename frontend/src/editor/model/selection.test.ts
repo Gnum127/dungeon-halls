@@ -188,7 +188,19 @@ describe('stairsHandleAt', () => {
     expect(stairsHandleAt(stairs, { x: 10, y: 10 }, 32)).toBeNull()
   })
 
-  it('picks the nearest control point within reach', () => {
-    expect(stairsHandleAt(stairs, { x: 1.1, y: 1 }, 32)).toBe('start')
+  it('picks the nearer control point when two are in reach', () => {
+    // Полигон с близкими start/base (0.2 клетки): при reach 0.25 обе точки
+    // попадают в зону — побеждать должна ближайшая.
+    const close = {
+      id: 's2',
+      polygon: [
+        { x: 1, y: 1 },
+        { x: 1.2, y: 1 },
+        { x: 1.2, y: 2 },
+        { x: 1, y: 2 },
+      ],
+    }
+    expect(stairsHandleAt(close, { x: 1.05, y: 1 }, 32)).toBe('start')
+    expect(stairsHandleAt(close, { x: 1.15, y: 1 }, 32)).toBe('base')
   })
 })

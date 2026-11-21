@@ -6,6 +6,7 @@ import type { Command } from '../model/commands'
 import type { MapModel } from '../model/types'
 import type { Viewport } from '../render/viewport'
 import type { SelectedEntity } from '../model/selection'
+import { stairsVertices } from '../tools/stairsPlacement'
 import { useCursorTool } from './useCursorTool'
 
 const CELL = 32
@@ -38,6 +39,19 @@ function withStairs(): MapModel {
           { x: 3, y: 2 },
           { x: 1, y: 2 },
         ],
+      },
+    ],
+  }
+}
+
+/** Лестница с НАКЛОННОЙ базой: зеркальная вершина (индекс 2) вне сетки 0.5. */
+function withSlantedStairs(): MapModel {
+  return {
+    ...createEmptyMap(COLS, ROWS),
+    stairs: [
+      {
+        id: 'stairs-1',
+        polygon: stairsVertices({ x: 0, y: 0 }, { x: 0.5, y: 1.5 }, { x: 1, y: 0 }),
       },
     ],
   }
@@ -337,6 +351,45 @@ describe('useCursorTool', () => {
     fireEvent.keyDown(window, { key: 'Delete' })
 
     expect(dispatch).toHaveBeenCalledWith({ kind: 'removeStairs', id: 'stairs-1' })
+  })
+
+  it('does not commit a stairs drag when the grabbed point snaps back (off-grid mirror)', () => {
+    // Наклонная база: зеркало (индекс 2) вне сетки. Тянем `start` (0,0) в
+    // пределах той же полуклетки — снап возвращает (0,0), модель не меняется.
+    const { canvas, dispatch } = setup(withSlantedStairs(), { type: 'stairs', id: 'stairs-1' })
+
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 0, clientY: 0 })
+    fireEvent.pointerMove(canvas, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0.1 * CELL,
+      clientY: 0.1 * CELL,
+    })
+    fireEvent.pointerUp(canvas, {
+      pointerId: 1,
+      clientX: 0.1 * CELL,
+      clientY: 0.1 * CELL,
+    })
+
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('keeps the non-dragged stairs control points fixed when dragging start', () => {
+    const model = withSlantedStairs()
+    const original = model.stairs[0].polygon
+    const { canvas, dispatch } = setup(model, { type: 'stairs', id: 'stairs-1' })
+
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 0, clientY: 0 })
+    fireEvent.pointerMove(canvas, { pointerId: 1, buttons: 1, clientX: 0, clientY: 1 * CELL })
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 0, clientY: 1 * CELL })
+
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    const command = dispatch.mock.calls[0][0] as Extract<Command, { kind: 'setStairsPolygon' }>
+    expect(command.kind).toBe('setStairsPolygon')
+    expect(command.polygon[0]).toEqual({ x: 0, y: 1 })
+    // base и end — фиксированные управляющие точки: не пере-снапятся.
+    expect(command.polygon[1]).toEqual(original[1])
+    expect(command.polygon[2]).toEqual(original[2])
   })
 
   it('resizes the selected object by dragging a corner handle', () => {

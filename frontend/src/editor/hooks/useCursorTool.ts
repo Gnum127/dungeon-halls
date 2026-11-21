@@ -19,7 +19,7 @@ import { snapToHalfGrid } from '../model/snap'
 import type { MapModel } from '../model/types'
 import { doorHitTest } from '../tools/doorHitTest'
 import { stairsHitTest } from '../tools/stairsHitTest'
-import { isValidStairsShape, stairsVertices } from '../tools/stairsPlacement'
+import { isValidStairsShape, stairsVerticesRaw } from '../tools/stairsPlacement'
 import { topmostObjectAt } from '../tools/objects'
 import type { Viewport } from '../render/viewport'
 import { useWorldPointFromEvent } from './useCellFromEvent'
@@ -74,8 +74,9 @@ interface StairsDragState {
   pointerId: number
   stairsId: string
   handle: StairsHandle
+  /** Управляющие точки на старте — для проверки «точка не сдвинулась». */
+  startControl: StairsControlPoints
   control: StairsControlPoints
-  startPolygon: readonly Point[]
   nextPolygon: readonly Point[]
 }
 
@@ -95,10 +96,6 @@ export interface StairsDragPreview {
 }
 
 const LEFT_BUTTON = 0
-
-function polygonEqual(a: readonly Point[], b: readonly Point[]): boolean {
-  return a.length === b.length && a.every((p, index) => p.x === b[index].x && p.y === b[index].y)
-}
 
 /**
  * Инструмент «Курсор» (этап 28): клик выделяет объект/дверь/лестницу (мимо —
@@ -191,8 +188,8 @@ export function useCursorTool(options: CursorToolOptions): {
           pointerId: event.pointerId,
           stairsId: selectedStairs.id,
           handle,
+          startControl: control,
           control,
-          startPolygon: selectedStairs.polygon.map((p) => ({ x: p.x, y: p.y })),
           nextPolygon: selectedStairs.polygon.map((p) => ({ x: p.x, y: p.y })),
         }
         setStairsPreview({ id: selectedStairs.id, polygon: selectedStairs.polygon })
@@ -306,7 +303,7 @@ export function useCursorTool(options: CursorToolOptions): {
         base: drag.handle === 'base' ? snapped : drag.control.base,
         end: drag.handle === 'end' ? snapped : drag.control.end,
       }
-      const vertices = stairsVertices(control.start, control.base, control.end)
+      const vertices = stairsVerticesRaw(control.start, control.base, control.end)
       // Вырожденную форму не показываем/не коммитим — держим последнее валидное.
       if (isValidStairsShape(vertices)) {
         drag.control = control
@@ -351,8 +348,12 @@ export function useCursorTool(options: CursorToolOptions): {
     if (drag.mode === 'stairs') {
       // Лестницу могли удалить во время drag — невалидную команду не отправляем.
       if (!model.stairs.some((entry) => entry.id === drag.stairsId)) return
+      // Точка не сдвинулась (снап вернул её же) — команду не отправляем. Сверяем
+      // саму точку: пересборка контура даёт float-эпсилон и ломает сравнение.
+      const startPoint = drag.startControl[drag.handle]
+      const endPoint = drag.control[drag.handle]
+      if (startPoint.x === endPoint.x && startPoint.y === endPoint.y) return
       if (!isValidStairsShape(drag.nextPolygon)) return
-      if (polygonEqual(drag.startPolygon, drag.nextPolygon)) return
       store.dispatch({ kind: 'setStairsPolygon', id: drag.stairsId, polygon: drag.nextPolygon })
       return
     }

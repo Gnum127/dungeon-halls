@@ -107,7 +107,8 @@
       "exported": "PNG скачан",
       "loaded": "Карта загружена",
       "invalid": "Не удалось открыть файл",
-      "exportFailed": "Ошибка экспорта PNG"
+      "exportFailed": "Ошибка экспорта PNG",
+      "exportTooLarge": "Карта слишком велика для экспорта"
     },
     "generator": {
       "title": "Генератор карт",

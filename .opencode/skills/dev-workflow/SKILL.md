@@ -224,11 +224,14 @@ npm run build      # сборка + проверка типов tsc
   подписан «Деревянный пол», текстура `public/sprites/tiles/floor_wood.png`
   (512, бесшовное дерево; `floor_stone.png` удалён).
 
-- **Багфиксы (этап 30)**: PNG-экспорт целой карты ограничен стороной canvas
-  (`MAX_EXPORT_SIDE = 16384`, косвенно и площадь) — дефолтная 200×200 при
-  64px/клетку проходит; у КАЖДОГО вида объекта есть спрайт `objectTextures`
+- **Багфиксы (этап 30)**: у КАЖДОГО вида объекта есть спрайт `objectTextures`
   (добавлен `torch` → `sprites/objects/torch_wall.png`), иначе рисуется цветной
   плейсхолдер.
+- **Экспорт PNG (этап 36)**: canvas-лимиты — сторона `MAX_EXPORT_SIDE` 16384 и
+  площадь `MAX_EXPORT_AREA` (≈256 МБ RGBA); `exportMapToPng` автоснижает масштаб
+  (`fitExportCellSize`, 64→32→16→8), поэтому 200×200 при 64px (163 Млн px)
+  экспортируется на 32px, а не чёрным PNG; не влезает даже в минимум → `RangeError`
+  → статус `exportTooLarge` в панели «Файл».
 
 - **Полуклеточные регионы (этап 25)**: `useRectRegionTool`/`usePolygonRegionTool`
   берут мировую точку (`useWorldPointFromEvent`) и снапят её `snapToHalfGrid`

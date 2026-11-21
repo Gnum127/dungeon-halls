@@ -7,7 +7,8 @@ import type { TextureRenderContext } from '../render/sprites/loader'
 import type { MapModel } from '../model/types'
 import styles from './MapFileActions.module.css'
 
-export type FileActionStatus = 'saved' | 'loaded' | 'invalid' | 'exported' | 'exportFailed'
+export type FileActionStatus =
+  'saved' | 'loaded' | 'invalid' | 'exported' | 'exportFailed' | 'exportTooLarge'
 
 interface MapFileActionsProps {
   getModel: () => MapModel
@@ -71,7 +72,11 @@ export function MapFileActions(props: MapFileActionsProps) {
         download(MAP_PNG_FILENAME, blob, 'image/png')
         onResult('exported')
       })
-      .catch(() => onResult('exportFailed'))
+      // RangeError — карта не влезает в лимиты canvas даже в минимальном
+      // масштабе: сообщаем причину, а не общую ошибку (этап 36).
+      .catch((error: unknown) =>
+        onResult(error instanceof RangeError ? 'exportTooLarge' : 'exportFailed'),
+      )
   }
 
   function handleLoadChange(event: ReactChangeEvent<HTMLInputElement>) {

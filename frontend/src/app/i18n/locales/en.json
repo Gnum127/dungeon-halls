@@ -107,7 +107,8 @@
       "exported": "PNG downloaded",
       "loaded": "Map loaded",
       "invalid": "Failed to open file",
-      "exportFailed": "PNG export failed"
+      "exportFailed": "PNG export failed",
+      "exportTooLarge": "Map is too large to export"
     },
     "generator": {
       "title": "Map generator",

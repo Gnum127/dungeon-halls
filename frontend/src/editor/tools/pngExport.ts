@@ -7,7 +7,42 @@ import type { PageRect } from '../print/pages'
 /** 1 клетка = 64px: печатный масштаб, независимый от экранного зума. */
 export const EXPORT_CELL_SIZE = 64
 
+/** Предел стороны offscreen-canvas (лимит Chromium 16384). */
 const MAX_EXPORT_SIDE = 16384
+
+/**
+ * Безопасный предел площади offscreen-canvas (≈256 МБ RGBA). Карта 200×200 при
+ * 64px даёт 163 Млн px (~655 МБ) — браузер молча отдаёт чёрный PNG (этап 36),
+ * поэтому площадь ограничена, а `exportMapToPng` при необходимости снижает
+ * масштаб.
+ */
+export const MAX_EXPORT_AREA = 67_108_864
+
+/** Минимальный масштаб автоснижения при PNG-экспорте (px на клетку). */
+export const MIN_EXPORT_CELL_SIZE = 8
+
+/** Помещается ли карта в лимиты offscreen-canvas при заданном масштабе. */
+function exportFits(widthCells: number, heightCells: number, cellSize: number): boolean {
+  const width = Math.ceil(widthCells * cellSize)
+  const height = Math.ceil(heightCells * cellSize)
+  return width <= MAX_EXPORT_SIDE && height <= MAX_EXPORT_SIDE && width * height <= MAX_EXPORT_AREA
+}
+
+/**
+ * Подбирает масштаб экспорта не больше `base`, при котором карта влезает в
+ * лимиты canvas (снижение вдвое до `MIN_EXPORT_CELL_SIZE`). null — карта не
+ * влезает даже при минимальном масштабе.
+ */
+export function fitExportCellSize(
+  widthCells: number,
+  heightCells: number,
+  base = EXPORT_CELL_SIZE,
+): number | null {
+  for (let cellSize = base; cellSize >= MIN_EXPORT_CELL_SIZE; cellSize /= 2) {
+    if (exportFits(widthCells, heightCells, cellSize)) return cellSize
+  }
+  return null
+}
 
 /** Страховка от невалидного окна страницы: отрицательный сдвиг молча
  * обрезал бы карту. Источник страниц — paginateMap, но API публичный. */
@@ -62,8 +97,14 @@ export function exportMapToPng(
   cellSize = EXPORT_CELL_SIZE,
   textures?: TextureRenderContext,
 ): Promise<Blob> {
+  // Автоснижение масштаба: карта не влезает в лимиты canvas при печатном
+  // 64px/клетку — экспортируем в меньшем масштабе, а не чёрным PNG (этап 36).
+  const fitted = fitExportCellSize(model.grid.width, model.grid.height, cellSize)
+  if (fitted === null) {
+    return Promise.reject(new RangeError('Map is too large to export as PNG'))
+  }
   return new Promise((resolve, reject) => {
-    const canvas = renderToCanvas(model, cellSize, textures)
+    const canvas = renderToCanvas(model, fitted, textures)
     canvas.toBlob((blob) => {
       if (blob) resolve(blob)
       else reject(new Error('PNG encoding failed'))
@@ -110,12 +151,14 @@ export function renderToCanvas(
     width = Math.ceil(bounds.width)
     height = Math.ceil(bounds.height)
   }
-  // Большие canvas браузеры молча не растеризуют — отказываем заранее с причиной.
-  // Предел по стороне (16384 — лимит Chromium) косвенно ограничивает и площадь;
-  // дефолтная карта 200×200 при 64px/клетку (12800) теперь проходит (этап 30).
-  if (width > MAX_EXPORT_SIDE || height > MAX_EXPORT_SIDE) {
+  // Большие canvas браузеры молча не растеризуют (чёрный PNG) — отказываем
+  // заранее с причиной. Ограничены и сторона (16384), и площадь: карта 200×200
+  // при 64px (163 Млн px) отдавала чёрный файл (этап 36) — уменьшайте масштаб
+  // (`fitExportCellSize`/`exportMapToPng`).
+  const area = width * height
+  if (width > MAX_EXPORT_SIDE || height > MAX_EXPORT_SIDE || area > MAX_EXPORT_AREA) {
     throw new RangeError(
-      `Export size ${width}x${height} exceeds canvas limits (max side ${MAX_EXPORT_SIDE})`,
+      `Export size ${width}x${height} exceeds canvas limits (max side ${MAX_EXPORT_SIDE}, max area ${MAX_EXPORT_AREA})`,
     )
   }
 

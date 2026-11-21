@@ -29,6 +29,7 @@ describe('createWallSegment / validation', () => {
     const segment = createWallSegment(LINE)
     expect(segment.id.length).toBeGreaterThan(0)
     expect(segment.extends).toBe('right')
+    expect(DEFAULT_WALL_THICKNESS).toBe(0.167)
     expect(segment.thickness).toBe(DEFAULT_WALL_THICKNESS)
     expect(segment.points).toEqual(LINE)
   })

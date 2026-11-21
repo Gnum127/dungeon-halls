@@ -95,6 +95,9 @@ describe('buildSvg', () => {
     expect(svg).toContain(`stroke="${WALL_COLOR}"`)
     expect(svg).toContain('stroke-width="32"')
     expect(svg).toContain('stroke-width="64"')
+    // Один <path> на группу толщины — второй проход (контур) не появился.
+    const wallPaths = svg.split('\n').filter((line) => line.startsWith('<path d="M'))
+    expect(wallPaths).toHaveLength(2)
   })
 
   it('closes a closed wall contour with Z and rounds joins', () => {

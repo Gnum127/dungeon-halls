@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import en from '../../app/i18n/locales/en.json'
 import ru from '../../app/i18n/locales/ru.json'
-import elementManifest from '../../../public/element-images/manifest.json'
+import textureManifest from '../../../public/sprites/manifest.json'
 import {
   OBJECT_COLORS,
   OBJECT_KIND_ENTRIES,
   OBJECT_KIND_REGISTRY,
   OBJECT_KINDS,
-  cycleScale,
+  defaultImageIdForKind,
   footprintInBounds,
-  imageIdForKind,
-  imagePoolForKind,
   isFootprintFree,
   isKnownKind,
+  isVariantOfKind,
   objectFootprint,
   rectsOverlap,
   topmostObjectAt,
+  variantsForKind,
 } from './objects'
 import { DOOR_CATALOG } from './doorCatalog'
 import type { MapObject } from './types'
@@ -34,8 +34,8 @@ function resolveKey(resource: object, key: string): unknown {
 
 function obj(id: number, x: number, y: number, w = 1, h = 1): MapObject {
   return w === 1 && h === 1
-    ? { id, kindId: 'table', x, y }
-    : { id, kindId: 'table', x, y, scale: { w, h } }
+    ? { id, kindId: 'table', x, y, imageId: 'table-wooden' }
+    : { id, kindId: 'table', x, y, imageId: 'table-wooden', scale: { w, h } }
 }
 
 describe('OBJECT_KIND_REGISTRY', () => {
@@ -75,9 +75,9 @@ describe('OBJECT_KIND_REGISTRY', () => {
     }
   })
 
-  it('has defaultScale for multi-cell objects', () => {
+  it('gives table/tree/rock a 2×2 start size, others default to 1×1', () => {
     const table = OBJECT_KIND_ENTRIES.find((e) => e.id === 'table')
-    expect(table?.defaultScale).toEqual({ w: 2, h: 1 })
+    expect(table?.defaultScale).toEqual({ w: 2, h: 2 })
     const rock = OBJECT_KIND_ENTRIES.find((e) => e.id === 'rock')
     expect(rock?.defaultScale).toEqual({ w: 2, h: 2 })
     const tree = OBJECT_KIND_ENTRIES.find((e) => e.id === 'tree')
@@ -86,31 +86,10 @@ describe('OBJECT_KIND_REGISTRY', () => {
     expect(chair?.defaultScale).toBeUndefined()
   })
 
-  it('keeps the default scale inside the available scales when scales are present', () => {
+  it('does not expose a scale list anymore (discrete size removed, этап 32)', () => {
     for (const entry of OBJECT_KIND_ENTRIES) {
-      if (!entry.scales) continue
-      const effectiveDefault = entry.defaultScale ?? { w: 1, h: 1 }
-      expect(entry.scales).toContainEqual(effectiveDefault)
+      expect('scales' in entry).toBe(false)
     }
-  })
-
-  it('gives multi-cell objects a scale list to cycle through', () => {
-    expect(OBJECT_KIND_ENTRIES.find((e) => e.id === 'table')?.scales).toEqual([
-      { w: 1, h: 1 },
-      { w: 1, h: 2 },
-      { w: 2, h: 1 },
-      { w: 2, h: 2 },
-    ])
-    expect(OBJECT_KIND_ENTRIES.find((e) => e.id === 'rock')?.scales).toEqual([
-      { w: 1, h: 1 },
-      { w: 2, h: 2 },
-    ])
-    expect(OBJECT_KIND_ENTRIES.find((e) => e.id === 'tree')?.scales).toEqual([
-      { w: 1, h: 1 },
-      { w: 2, h: 2 },
-    ])
-    // Одноклеточные виды — без списка (кнопки «Размер» нет).
-    expect(OBJECT_KIND_ENTRIES.find((e) => e.id === 'chair')?.scales).toBeUndefined()
   })
 
   it('recognizes only registered kinds', () => {
@@ -126,71 +105,62 @@ describe('OBJECT_KIND_REGISTRY', () => {
   })
 })
 
-describe('element images pool', () => {
-  const poolIds = new Set<string>(Object.keys(elementManifest.items))
+describe('object variants', () => {
+  const objectKeys = new Set(Object.keys(textureManifest.objectTextures))
 
-  it('gives every kind a default image that belongs to its pool', () => {
+  it('gives every kind at least one variant with a unique imageId', () => {
+    const seen = new Set<string>()
     for (const entry of OBJECT_KIND_ENTRIES) {
-      expect(entry.imagePool?.length).toBeGreaterThan(0)
-      expect(entry.defaultImage).toBeDefined()
-      expect(entry.imagePool).toContain(entry.defaultImage)
+      expect(entry.variants.length).toBeGreaterThan(0)
+      for (const variant of entry.variants) {
+        expect(variant.imageId.length).toBeGreaterThan(0)
+        expect(seen.has(variant.imageId)).toBe(false)
+        seen.add(variant.imageId)
+      }
     }
   })
 
-  it('keeps the pool and the default image in sync with the manifest items', () => {
+  it('has a label key for every variant in both locales', () => {
     for (const entry of OBJECT_KIND_ENTRIES) {
-      // Пулы ссылаются только на существующие записи манифеста.
-      for (const imageId of entry.imagePool ?? []) {
-        expect(poolIds.has(imageId)).toBe(true)
+      for (const variant of entry.variants) {
+        expect(resolveKey(ru, variant.labelKey)).toBeDefined()
+        expect(resolveKey(en, variant.labelKey)).toBeDefined()
       }
     }
-    // Обратная связь: каждый элемент манифеста обязан быть в пуле какого-то
-    // вида объектов ЛИБО принадлежать каталогу дверей (двери — не вид объекта).
-    const doorImageIds = new Set(DOOR_CATALOG.map((entry) => entry.defaultImageId))
-    for (const imageId of poolIds) {
+  })
+
+  it('references only imageIds present in the texture manifest', () => {
+    for (const entry of OBJECT_KIND_ENTRIES) {
+      for (const variant of entry.variants) {
+        expect(objectKeys.has(variant.imageId)).toBe(true)
+      }
+    }
+  })
+
+  it('covers every manifest object texture by a variant or a door catalog image', () => {
+    const doorImageIds = new Set(DOOR_CATALOG.map((entry) => entry.imageId))
+    for (const imageId of objectKeys) {
       const ownedByKind = OBJECT_KIND_ENTRIES.some((entry) =>
-        (entry.imagePool ?? []).includes(imageId),
+        entry.variants.some((variant) => variant.imageId === imageId),
       )
       expect(ownedByKind || doorImageIds.has(imageId)).toBe(true)
     }
   })
 })
 
-describe('cycleScale', () => {
-  it('cycles through the table sizes and wraps to the start', () => {
-    expect(cycleScale('table', { w: 1, h: 1 })).toEqual({ w: 1, h: 2 })
-    expect(cycleScale('table', { w: 1, h: 2 })).toEqual({ w: 2, h: 1 })
-    expect(cycleScale('table', { w: 2, h: 1 })).toEqual({ w: 2, h: 2 })
-    expect(cycleScale('table', { w: 2, h: 2 })).toEqual({ w: 1, h: 1 })
+describe('variantsForKind / defaultImageIdForKind / isVariantOfKind', () => {
+  it('returns the kind variants and the first imageId as default', () => {
+    expect(variantsForKind('table').map((v) => v.imageId)).toEqual(['table-wooden', 'table-round'])
+    expect(defaultImageIdForKind('table')).toBe('table-wooden')
+    expect(defaultImageIdForKind('ladder')).toBe('ladder-wooden')
+    expect(variantsForKind('unknown')).toEqual([])
+    expect(defaultImageIdForKind('unknown')).toBeUndefined()
   })
 
-  it('cycles through the tree sizes', () => {
-    expect(cycleScale('tree', { w: 1, h: 1 })).toEqual({ w: 2, h: 2 })
-    expect(cycleScale('tree', { w: 2, h: 2 })).toEqual({ w: 1, h: 1 })
-  })
-
-  it('wraps an unknown current scale to the start of the list', () => {
-    expect(cycleScale('rock', { w: 3, h: 3 })).toEqual({ w: 1, h: 1 })
-  })
-
-  it('returns the current scale unchanged for kinds without a size list', () => {
-    expect(cycleScale('chair', { w: 2, h: 2 })).toEqual({ w: 2, h: 2 })
-    expect(cycleScale('torch', { w: 1, h: 1 })).toEqual({ w: 1, h: 1 })
-  })
-})
-
-describe('imagePoolForKind / imageIdForKind', () => {
-  it('returns the kind image pool (empty for kinds without one)', () => {
-    expect(imagePoolForKind('table')).toEqual(['table-wooden', 'table-round'])
-    expect(imagePoolForKind('tree')).toEqual(['tree-oak'])
-  })
-
-  it('keeps default/none and a valid id, drops a foreign id', () => {
-    expect(imageIdForKind(undefined, 'tree')).toBeUndefined()
-    expect(imageIdForKind(null, 'tree')).toBeNull()
-    expect(imageIdForKind('tree-oak', 'tree')).toBe('tree-oak')
-    // Текстура другого вида сбрасывается в «по умолчанию».
-    expect(imageIdForKind('table-round', 'tree')).toBeUndefined()
+  it('accepts a variant of the kind and rejects a foreign one', () => {
+    expect(isVariantOfKind('tree-green', 'tree')).toBe(true)
+    expect(isVariantOfKind('table-round', 'tree')).toBe(false)
+    expect(isVariantOfKind('nope', 'tree')).toBe(false)
   })
 })
 
@@ -226,7 +196,9 @@ describe('footprint utilities', () => {
     expect(footprintInBounds(obj(1, 9, 9, 2, 2))).toBe(true)
     expect(footprintInBounds(obj(1, -1, 0))).toBe(false)
     expect(footprintInBounds(obj(1, 0, -0.5))).toBe(false)
-    expect(footprintInBounds({ id: 1, kindId: 'table', x: Number.NaN, y: 0 })).toBe(false)
+    expect(
+      footprintInBounds({ id: 1, kindId: 'table', x: Number.NaN, y: 0, imageId: 'table-wooden' }),
+    ).toBe(false)
   })
 
   it('isFootprintFree detects overlapping and non-overlapping areas', () => {

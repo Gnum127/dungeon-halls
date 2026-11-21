@@ -84,6 +84,54 @@
 | Дверь | `door_wooden.png` | произвольный | Деревянная дверь, вид сверху, тёмное дерево, с тенью |
 | Лестница | `ladder_wooden.png` | произвольный | Вертикальная лестница (ladder), вид сверху, деревянная |
 
+### Варианты объектов (этап 32 — генерировать недостающие)
+
+> Каждый объект имеет несколько вариантов отображения. Ниже — полный список
+> вариантов с русскими названиями. Файлы, которых ещё нет в `sprites/objects/`,
+> помечены **НОВЫЙ** — их надо сгенерировать.
+
+| Объект | Вариант (рус.) | Файл | Статус |
+|--------|----------------|------|--------|
+| Стол | Стол | `table_wooden.png` | ✅ есть |
+| Стол | Круглый стол | `table_round.png` | **НОВЫЙ** |
+| Стул | Стул | `chair_wooden.png` | ✅ есть |
+| Стул | Табурет | `chair_stool.png` | **НОВЫЙ** |
+| Сундук | Деревянный сундук | `chest_wooden.png` | ✅ есть |
+| Сундук | Металлический сундук | `chest_metal.png` | **НОВЫЙ** |
+| Сундук | Мимик | `chest_mimic.png` | **НОВЫЙ** |
+| Бочка | Бочка | `barrel_wooden.png` | ✅ есть |
+| Бочка | Разрушенная бочка | `barrel_broken.png` | **НОВЫЙ** |
+| Факел | Настенный | `torch_wall.png` | ✅ есть |
+| Факел | Напольный | `torch_stand.png` | **НОВЫЙ** |
+| Куст | Зеленый | `bush_green.png` | ✅ есть |
+| Куст | Без листьев | `bush_barren.png` | **НОВЫЙ** |
+| Дерево | Зеленое | `tree_oak.png` | ✅ есть (используется как `tree-green`) |
+| Дерево | Без листьев | `tree_barren.png` | **НОВЫЙ** |
+| Камень | Валун | `rock_boulder.png` | ✅ есть |
+| Камень | Пещерный | `rock_cave.png` | **НОВЫЙ** |
+| Лестница | Вертикальная | `ladder_wooden.png` | ✅ есть (один вариант) |
+| Дверь | Деревянная | `door_wooden.png` | ✅ есть |
+| Дверь | Металлическая | `door_iron.png` | **НОВЫЙ** |
+| Дверь | Каменная | `door_stone.png` | **НОВЫЙ** |
+
+**Итого новых файлов (11):** `table_round.png`, `chair_stool.png`,
+`chest_metal.png`, `chest_mimic.png`, `barrel_broken.png`, `torch_stand.png`,
+`bush_barren.png`, `tree_barren.png`, `rock_cave.png`, `door_iron.png`,
+`door_stone.png`.
+
+**Описание новых вариантов:**
+- `table_round.png` — круглый деревянный стол, вид сверху.
+- `chair_stool.png` — табурет (без спинки), вид сверху.
+- `chest_metal.png` — сундук из тёмного металла, заклёпки, вид сверху.
+- `chest_mimic.png` — сундук-мимик (пасть/зубы на крышке), вид сверху.
+- `barrel_broken.png` — разрушенная бочка (сломанные доски), вид сверху.
+- `torch_stand.png` — факел на напольной подставке, вид сверху, пламя.
+- `bush_barren.png` — куст без листьев (голые ветви), вид сверху.
+- `tree_barren.png` — дерево без листвы (голые ветви), вид сверху, с тенью.
+- `rock_cave.png` — пещерный камень (острый, со сталактитами), вид сверху.
+- `door_iron.png` — металлическая дверь, вид сверху, тёмный металл, с тенью.
+- `door_stone.png` — каменная дверь (плита), вид сверху, с тенью.
+
 ---
 
 ## 3. Итоговая структура файлов
@@ -100,16 +148,31 @@ frontend/public/sprites/
 │   └── sand.png
 └── objects/
     ├── table_wooden.png
+    ├── table_round.png
     ├── chair_wooden.png
+    ├── chair_stool.png
     ├── chest_wooden.png
+    ├── chest_metal.png
+    ├── chest_mimic.png
     ├── barrel_wooden.png
+    ├── barrel_broken.png
     ├── torch_wall.png
+    ├── torch_stand.png
     ├── bush_green.png
+    ├── bush_barren.png
     ├── rock_boulder.png
+    ├── rock_cave.png
     ├── tree_oak.png
+    ├── tree_barren.png
     ├── door_wooden.png
+    ├── door_iron.png
+    ├── door_stone.png
     └── ladder_wooden.png
 ```
+
+> **Важно (этап 32):** каталог `frontend/public/element-images/` УДАЛЁН.
+> Все варианты объектов и дверей теперь лежат ТОЛЬКО в `sprites/objects/`.
+> Не создавать и не заполнять `element-images/` заново.
 
 ## 5. Перегенерация существующих файлов
 

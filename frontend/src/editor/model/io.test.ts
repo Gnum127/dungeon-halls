@@ -314,17 +314,10 @@ describe('deserializeMap rejects malformed sections', () => {
       imageId: 'table-round',
     })
     expect(deserializeMap(serializeMap(model)).objects[0].imageId).toBe('table-round')
-    // null (явно «без текстуры») тоже сохраняется.
-    const withoutTexture = deserializeMap(
-      JSON.stringify(
-        withRaw((raw) => ((raw.objects as Record<string, unknown>[])[0].imageId = null)),
-      ),
-    )
-    expect(withoutTexture.objects[0]).toHaveProperty('imageId', null)
   })
 
-  it('rejects an object with a non-string non-null imageId', () => {
-    for (const bad of [42, ''] as const) {
+  it('rejects an object imageId that is not a variant of its kind', () => {
+    for (const bad of [42, '', 'nope', 'chair-wooden'] as const) {
       expect(() =>
         deserializeMap(
           JSON.stringify(
@@ -399,7 +392,7 @@ describe('deserializeMap rejects malformed sections', () => {
       JSON.stringify(
         withRaw((raw) => {
           const objects = raw.objects as Record<string, unknown>[]
-          objects.push({ id: 2, kindId: 'chair', x: 3, y: 2 })
+          objects.push({ id: 2, kindId: 'chair', x: 3, y: 2, imageId: 'chair-wooden' })
         }),
       ),
     )

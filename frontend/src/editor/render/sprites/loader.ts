@@ -1,11 +1,6 @@
 import type { TileTypeName } from '@/shared/tiles'
-import type { ElementImageManifest, ObjectTextureKey, TextureManifest } from './manifest'
-import {
-  ELEMENT_IMAGE_MANIFEST_PATH,
-  TEXTURE_MANIFEST_PATH,
-  validateElementManifest,
-  validateTextureManifest,
-} from './manifest'
+import type { TextureManifest } from './manifest'
+import { TEXTURE_MANIFEST_PATH, validateTextureManifest } from './manifest'
 
 /** Таймаут ожидания одной картинки. */
 export const TEXTURE_LOAD_TIMEOUT_MS = 10_000
@@ -20,20 +15,18 @@ export interface TileTexture {
 
 /**
  * Готовый к рендеру снимок загруженных текстур: иммутабелен по контракту,
- * отсутствующие записи = fallback на цвет.
+ * отсутствующие записи = fallback на цвет. `objectTextures` — карта
+ * `imageId` варианта → картинка (этап 32).
  */
 export interface TextureAtlas {
   readonly tileTextures: Partial<Record<TileTypeName, TileTexture>>
-  readonly objectTextures: Partial<Record<ObjectTextureKey, HTMLImageElement>>
-  /** Пул готовых изображений элементов по imageId (см. ElementImageManifest). */
-  readonly elementImages: Readonly<Partial<Record<string, HTMLImageElement>>>
+  readonly objectTextures: Partial<Record<string, HTMLImageElement>>
 }
 
 /**
  * Контекст рендера (renderMap, pngExport): готовый атлас текстур. Выбор
- * изображения экземпляра хранится в модели (`MapObject.imageId`), не здесь
- * (этап 28). Приоритет резолва изображения объекта — в
- * `renderMap.resolveObjectImage`.
+ * варианта экземпляра хранится в модели (`MapObject.imageId`), не здесь.
+ * Резолв изображения объекта — в `renderMap.resolveObjectImage`.
  */
 export type TextureRenderContext = TextureAtlas
 
@@ -100,13 +93,6 @@ export async function loadTextureManifest(
   return loadJson(path, validateTextureManifest)
 }
 
-/** То же для пула готовых изображений элементов. */
-export async function loadElementManifest(
-  path: string = ELEMENT_IMAGE_MANIFEST_PATH,
-): Promise<ElementImageManifest | null> {
-  return loadJson(path, validateElementManifest)
-}
-
 async function loadJson<T>(path: string, validate: (data: unknown) => T | null): Promise<T | null> {
   try {
     const response = await fetch(resolveSpriteUrl(path))
@@ -118,16 +104,12 @@ async function loadJson<T>(path: string, validate: (data: unknown) => T | null):
 }
 
 /** Отказ одного файла не валит пайплайн: эта текстура просто отсутствует. */
-export async function loadTextures(
-  manifest: TextureManifest,
-  elementManifest?: ElementImageManifest | null,
-): Promise<TextureAtlas> {
-  const [tileTextures, objectTextures, elementImages] = await Promise.all([
+export async function loadTextures(manifest: TextureManifest): Promise<TextureAtlas> {
+  const [tileTextures, objectTextures] = await Promise.all([
     resolveTileTextures(manifest.tileTextures),
     resolveObjectTextures(manifest.objectTextures),
-    elementManifest ? resolveElementImages(elementManifest.items) : Promise.resolve({}),
   ])
-  return { tileTextures, objectTextures, elementImages }
+  return { tileTextures, objectTextures }
 }
 
 async function resolveTileTextures(
@@ -164,28 +146,12 @@ async function requestPool(
 
 async function resolveObjectTextures(
   entries: TextureManifest['objectTextures'],
-): Promise<Partial<Record<ObjectTextureKey, HTMLImageElement>>> {
+): Promise<Partial<Record<string, HTMLImageElement>>> {
   const resolved = await Promise.all(
     Object.entries(entries).map(async ([key, entry]) => {
       if (!entry) return null
       const image = await requestImage(resolveSpriteUrl(entry.path))
       return image ? ([key, image] as const) : null
-    }),
-  )
-  const result: Partial<Record<ObjectTextureKey, HTMLImageElement>> = {}
-  for (const item of resolved) {
-    if (item) result[item[0] as ObjectTextureKey] = item[1]
-  }
-  return result
-}
-
-async function resolveElementImages(
-  items: Readonly<Record<string, string>>,
-): Promise<Partial<Record<string, HTMLImageElement>>> {
-  const resolved = await Promise.all(
-    Object.entries(items).map(async ([id, path]) => {
-      const image = await requestImage(resolveSpriteUrl(path))
-      return image ? ([id, image] as const) : null
     }),
   )
   const result: Partial<Record<string, HTMLImageElement>> = {}

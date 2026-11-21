@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  loadElementManifest,
   loadTextureManifest,
   loadTextures,
   resetSpriteCache,
@@ -101,14 +100,6 @@ describe('loadTextureManifest', () => {
   })
 })
 
-describe('loadElementManifest', () => {
-  it('validates the element image pool', async () => {
-    const manifest = { version: 1, items: { 'img-1': 'element-images/a.png' } }
-    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(manifest)))
-    expect(await loadElementManifest()).toEqual(manifest)
-  })
-})
-
 describe('loadTextures', () => {
   it('resolves tile textures with their size and skips failures', async () => {
     const atlas = await loadTextures({
@@ -123,25 +114,17 @@ describe('loadTextures', () => {
     expect(atlas.tileTextures.grass).toBeUndefined()
   })
 
-  it('resolves object textures and skips failures', async () => {
+  it('resolves object textures by imageId and skips failures', async () => {
     const atlas = await loadTextures({
       version: 2,
       tileTextures: {},
       objectTextures: {
-        table: { path: 'objects/table_wooden.png' },
-        rock: { path: 'objects/missing.png' },
+        'table-wooden': { path: 'objects/table_wooden.png' },
+        'rock-boulder': { path: 'objects/missing.png' },
       },
     })
-    expect(atlas.objectTextures.table).toBeInstanceOf(FakeImage)
-    expect(atlas.objectTextures.rock).toBeUndefined()
-  })
-
-  it('loads the element image pool alongside textures', async () => {
-    const atlas = await loadTextures(
-      { version: 2, tileTextures: {}, objectTextures: {} },
-      { version: 1, items: { 'table-wooden': 'element-images/table-wooden.png' } },
-    )
-    expect(atlas.elementImages['table-wooden']).toBeInstanceOf(FakeImage)
+    expect(atlas.objectTextures['table-wooden']).toBeInstanceOf(FakeImage)
+    expect(atlas.objectTextures['rock-boulder']).toBeUndefined()
   })
 
   it('resolves a tile texture pool and skips failed variants', async () => {
@@ -172,10 +155,10 @@ describe('loadTextures', () => {
     const atlas = await loadTextures({
       version: 2,
       tileTextures: { floor: { path: 'tiles/same.png', size: 64 } },
-      objectTextures: { table: { path: 'tiles/same.png' } },
+      objectTextures: { 'table-wooden': { path: 'tiles/same.png' } },
     })
     expect(constructed).toBe(1)
-    expect(atlas.tileTextures.floor?.image).toBe(atlas.objectTextures.table)
+    expect(atlas.tileTextures.floor?.image).toBe(atlas.objectTextures['table-wooden'])
   })
 
   it('caches a successful load across calls', async () => {

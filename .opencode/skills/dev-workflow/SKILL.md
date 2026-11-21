@@ -133,7 +133,7 @@ npm run build      # сборка + проверка типов tsc
   инструмент в 2 клика, `doorEndpoints` снапит оба конца к характеристическим
   точкам своих клеток и НЕ магнитит к стене (разрыв стены — по факту
   пересечения, `wallRuns`); левый клик по двери ничего не делает, правый
-  удаляет; текстура — `elementImages[imageId]` → `objectTextures.door` →
+  удаляет; текстура — `objectTextures[imageId]` (дефолт `door-wooden`) →
   жирная линия.
 - **Лестницы (v6, этап 27)**: `StairsPolygon { id, polygon }` — полупрозрачная
   заливка (`STAIRS_FILL_COLOR`) + контур + авто-стен нет; ступени —
@@ -143,7 +143,8 @@ npm run build      # сборка + проверка типов tsc
   клетка при построении не подсвечивается (только точки снапа); клик выделяет
   (`stairsHitTest`), Delete/правый клик удаляет.
 - **Объекты / выделение (этап 28)**: `MapObject.imageId` — изображение
-  экземпляра (`null` = без текстуры, `undefined` = `defaultImage` вида);
+  экземпляра; этап 32: всегда конкретный вариант вида (`variants: { imageId,
+  labelKey }[]`), без `null`/`undefined`;
   глобального `elementImageOverrides`/`render/elementImage.ts` больше нет.
   Единый `SelectedEntity` (`model/selection.ts`) + рамка
   (`render/selectionHighlight.ts`); в «Курсоре» — перемещение, ресайз за угол
@@ -200,11 +201,11 @@ npm run build      # сборка + проверка типов tsc
   `tileTextures: { tile: { path, size, pool? } }` (бесшовные текстуры, тайлятся
   шагом `size` пикселей, под сеткой, клип по полигону) и
   `objectTextures: { kind: { path } }` (растягиваются на footprint, поверх сетки).
-  Загрузчик `render/sprites/loader.ts` (`loadTextureManifest`/`loadElementManifest`/
-  `loadTextures`), хук `hooks/useTextureAtlas.ts`. Атлас → `TextureRenderContext`
+  Загрузчик `render/sprites/loader.ts` (`loadTextureManifest`/`loadTextures`),
+  хук `hooks/useTextureAtlas.ts`. Атлас → `TextureRenderContext`
   (`textures`) в `CanvasView`/`MapFileActions`, дальше в `renderMap`/PNG-экспорт.
-  Приоритет текстуры объекта (этап 28): `imageId` экземпляра → `objectTextures` →
-  `defaultImage` → цвет. `element-images` — пул изображений экземпляров/дверей.
+  Резолв текстуры объекта (этап 32): `imageId` экземпляра → `objectTextures[imageId]`
+  → цвет. `element-images` удалён, ключи `objectTextures` — слаги вариантов.
   Режима «цвета/спрайты» нет — `RenderModePicker`/`renderMode.ts` удалены.
 
 - **Линии сетки (этап 29)**: `renderMap.drawGridLines` — по границам видимых

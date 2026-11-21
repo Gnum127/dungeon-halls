@@ -1,4 +1,11 @@
-import { findObjectById, footprintInBounds, isKnownKind, nextObjectId } from './objects'
+import {
+  defaultImageIdForKind,
+  findObjectById,
+  footprintInBounds,
+  isKnownKind,
+  isVariantOfKind,
+  nextObjectId,
+} from './objects'
 import { findLightById, isValidLightColor, isValidLightRadius, nextLightId } from './lights'
 import { assertValidRegion, nextZOrder } from './regions'
 import { isAutoWallSegmentId } from './autoWalls'
@@ -61,15 +68,16 @@ export type Command =
       readonly kindId: string
       readonly rotation?: ObjectRotation
       readonly scale?: ObjectScale
-      readonly imageId?: string | null
+      /** Конкретный вариант вида; по умолчанию — первый вариант вида. */
+      readonly imageId?: string
     }
   | { readonly kind: 'moveObject'; readonly id: number; readonly x: number; readonly y: number }
   | { readonly kind: 'removeObject'; readonly id: number }
   | {
       readonly kind: 'setObjectImage'
       readonly id: number
-      /** Строка — ассет, `null` — «без текстуры», `undefined` — «по умолчанию». */
-      readonly imageId: string | null | undefined
+      /** Конкретный вариант отображения (этап 32) — слаг из `variants` вида. */
+      readonly imageId: string
     }
   | {
       readonly kind: 'setObjectScale'
@@ -198,11 +206,11 @@ function assertValidObject(object: MapObject): void {
     }
   }
   if (
-    object.imageId !== undefined &&
-    object.imageId !== null &&
-    (typeof object.imageId !== 'string' || object.imageId.length === 0)
+    typeof object.imageId !== 'string' ||
+    object.imageId.length === 0 ||
+    !isVariantOfKind(object.imageId, object.kindId)
   ) {
-    throw new RangeError('Object imageId must be null or a non-empty string')
+    throw new RangeError(`Object imageId must be a variant of kind ${object.kindId}`)
   }
   if (!footprintInBounds(object)) {
     throw new RangeError(`Object ${object.id} origin is outside the map`)
@@ -383,20 +391,25 @@ function addObject(
   kindId: string,
   rotation?: ObjectRotation,
   scale?: ObjectScale,
-  imageId?: string | null,
+  imageId?: string,
 ): MapModel {
   if (!isKnownKind(kindId)) {
     throw new RangeError(`Unknown object kind: ${kindId}`)
+  }
+  const resolvedImageId = imageId ?? defaultImageIdForKind(kindId)
+  if (resolvedImageId === undefined) {
+    throw new RangeError(`Object kind ${kindId} has no variants`)
   }
   const object: MapObject = {
     id: nextObjectId(model.objects),
     kindId,
     x,
     y,
+    imageId: resolvedImageId,
     ...(rotation !== undefined && { rotation }),
     ...(scale !== undefined && { scale }),
-    ...(imageId !== undefined && { imageId }),
   }
+  assertValidObject(object)
   if (!footprintInBounds(object)) {
     throw new RangeError(`Object origin (${x}, ${y}) is out of bounds`)
   }
@@ -449,12 +462,8 @@ function updateObject(
   if (next.rotation !== undefined && ![0, 90, 180, 270].includes(next.rotation)) {
     throw new RangeError(`Invalid object rotation: ${String(next.rotation)}`)
   }
-  if (
-    next.imageId !== undefined &&
-    next.imageId !== null &&
-    (typeof next.imageId !== 'string' || next.imageId.length === 0)
-  ) {
-    throw new RangeError('Object imageId must be null or a non-empty string')
+  if (next.imageId !== undefined && !isVariantOfKind(next.imageId, next.kindId)) {
+    throw new RangeError(`Object imageId must be a variant of kind ${next.kindId}`)
   }
   if (!footprintInBounds(next)) {
     throw new RangeError(`Object origin (${next.x}, ${next.y}) is out of bounds`)
@@ -467,25 +476,20 @@ function updateObject(
 }
 
 /**
- * Меняет изображение экземпляра: строка — конкретный ассет, `null` — явно
- * «без текстуры» (свотч), `undefined` — «по умолчанию» (свойство снимается,
- * рендер идёт по `objectTextures` → `defaultImage`). no-op без записи истории.
+ * Меняет вариант отображения экземпляра: imageId — конкретный слаг из
+ * `variants` вида (состояний «по умолчанию»/«без текстуры» больше нет).
+ * no-op без записи истории.
  */
-function setObjectImage(model: MapModel, id: number, imageId: string | null | undefined): MapModel {
+function setObjectImage(model: MapModel, id: number, imageId: string): MapModel {
   const object = findObjectById(model.objects, id)
   if (!object) {
     throw new RangeError(`Object ${id} not found`)
   }
-  if (
-    imageId !== undefined &&
-    imageId !== null &&
-    (typeof imageId !== 'string' || imageId.length === 0)
-  ) {
-    throw new RangeError('Object imageId must be undefined, null or a non-empty string')
+  if (!isVariantOfKind(imageId, object.kindId)) {
+    throw new RangeError(`Object imageId must be a variant of kind ${object.kindId}`)
   }
   if (object.imageId === imageId) return model
-  const { imageId: _previous, ...rest } = object
-  const next: MapObject = imageId === undefined ? rest : { ...rest, imageId }
+  const next: MapObject = { ...object, imageId }
   return {
     ...model,
     objects: model.objects.map((candidate) => (candidate.id === id ? next : candidate)),

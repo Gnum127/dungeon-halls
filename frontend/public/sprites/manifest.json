@@ -8,15 +8,26 @@
     "sand": { "path": "sprites/tiles/sand.png", "size": 1024 }
   },
   "objectTextures": {
-    "table": { "path": "sprites/objects/table_wooden.png" },
-    "chair": { "path": "sprites/objects/chair_wooden.png" },
-    "chest": { "path": "sprites/objects/chest_wooden.png" },
-    "barrel": { "path": "sprites/objects/barrel_wooden.png" },
-    "torch": { "path": "sprites/objects/torch_wall.png" },
-    "bush": { "path": "sprites/objects/bush_green.png" },
-    "rock": { "path": "sprites/objects/rock_boulder.png" },
-    "tree": { "path": "sprites/objects/tree_oak.png" },
-    "door": { "path": "sprites/objects/door_wooden.png" },
-    "ladder": { "path": "sprites/objects/ladder_wooden.png" }
+    "table-wooden": { "path": "sprites/objects/table_wooden.png" },
+    "table-round": { "path": "sprites/objects/table_round.png" },
+    "chair-wooden": { "path": "sprites/objects/chair_wooden.png" },
+    "chair-stool": { "path": "sprites/objects/chair_stool.png" },
+    "chest-wooden": { "path": "sprites/objects/chest_wooden.png" },
+    "chest-metal": { "path": "sprites/objects/chest_metal.png" },
+    "chest-mimic": { "path": "sprites/objects/chest_mimic.png" },
+    "barrel-wooden": { "path": "sprites/objects/barrel_wooden.png" },
+    "barrel-broken": { "path": "sprites/objects/barrel_broken.png" },
+    "torch-wall": { "path": "sprites/objects/torch_wall.png" },
+    "torch-stand": { "path": "sprites/objects/torch_stand.png" },
+    "bush-green": { "path": "sprites/objects/bush_green.png" },
+    "bush-barren": { "path": "sprites/objects/bush_barren.png" },
+    "tree-green": { "path": "sprites/objects/tree_oak.png" },
+    "tree-barren": { "path": "sprites/objects/tree_barren.png" },
+    "rock-boulder": { "path": "sprites/objects/rock_boulder.png" },
+    "rock-cave": { "path": "sprites/objects/rock_cave.png" },
+    "ladder-wooden": { "path": "sprites/objects/ladder_wooden.png" },
+    "door-wooden": { "path": "sprites/objects/door_wooden.png" },
+    "door-iron": { "path": "sprites/objects/door_iron.png" },
+    "door-stone": { "path": "sprites/objects/door_stone.png" }
   }
 }

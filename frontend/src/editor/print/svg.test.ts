@@ -56,7 +56,9 @@ describe('buildSvg', () => {
   it('anchors object ellipses at the float top-left plus half the footprint', () => {
     const svg = buildSvg(
       model({
-        objects: [{ id: 1, kindId: 'torch', x: 1.5, y: 2, scale: { w: 2, h: 1 } }],
+        objects: [
+          { id: 1, kindId: 'torch', x: 1.5, y: 2, scale: { w: 2, h: 1 }, imageId: 'torch-wall' },
+        ],
       }),
     )
     const s = SVG_UNITS_PER_CELL
@@ -68,7 +70,17 @@ describe('buildSvg', () => {
   it('rotates a float-anchored object around its float center', () => {
     const svg = buildSvg(
       model({
-        objects: [{ id: 1, kindId: 'torch', x: 1.5, y: 2, scale: { w: 2, h: 1 }, rotation: 90 }],
+        objects: [
+          {
+            id: 1,
+            kindId: 'torch',
+            x: 1.5,
+            y: 2,
+            scale: { w: 2, h: 1 },
+            rotation: 90,
+            imageId: 'torch-wall',
+          },
+        ],
       }),
     )
     const s = SVG_UNITS_PER_CELL

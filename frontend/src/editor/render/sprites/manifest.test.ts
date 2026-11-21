@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { TILE_TYPES } from '@/shared/tiles'
-import { OBJECT_KINDS } from '../../model/objects'
+import { OBJECT_KINDS, defaultImageIdForKind } from '../../model/objects'
 import textureManifest from '../../../../public/sprites/manifest.json'
 import {
-  ELEMENT_IMAGE_MANIFEST_PATH,
-  ELEMENT_IMAGE_MANIFEST_VERSION,
   TEXTURE_MANIFEST_PATH,
   TEXTURE_MANIFEST_VERSION,
-  validateElementManifest,
   validateTextureManifest,
 } from './manifest'
 
@@ -17,15 +14,7 @@ const VALID = {
     floor: { path: 'sprites/tiles/floor_wood.png', size: 256 },
     grass: { path: 'sprites/tiles/grass.png', size: 512 },
   },
-  objectTextures: { table: { path: 'sprites/objects/table_wooden.png' } },
-}
-
-const VALID_ELEMENT = {
-  version: 1,
-  items: {
-    'table-wooden': 'element-images/table-wooden.png',
-    'door-iron': 'element-images/door-iron.png',
-  },
+  objectTextures: { 'table-wooden': { path: 'sprites/objects/table_wooden.png' } },
 }
 
 describe('validateTextureManifest', () => {
@@ -36,7 +25,7 @@ describe('validateTextureManifest', () => {
         floor: { path: 'sprites/tiles/floor_wood.png', size: 256 },
         grass: { path: 'sprites/tiles/grass.png', size: 512 },
       },
-      objectTextures: { table: { path: 'sprites/objects/table_wooden.png' } },
+      objectTextures: { 'table-wooden': { path: 'sprites/objects/table_wooden.png' } },
     })
     expect(validateTextureManifest({ version: 2, tileTextures: {}, objectTextures: {} })).toEqual({
       version: 2,
@@ -60,29 +49,25 @@ describe('validateTextureManifest', () => {
     expect(validateTextureManifest({ tileTextures: {}, objectTextures: {} })).toBeNull()
   })
 
-  it('rejects unknown tile or object keys', () => {
+  it('rejects unknown tile keys but accepts arbitrary object imageId keys', () => {
     expect(
       validateTextureManifest({ ...VALID, tileTextures: { lava: { path: 'x.png', size: 256 } } }),
     ).toBeNull()
-    expect(
-      validateTextureManifest({ ...VALID, objectTextures: { dragon: { path: 'x.png' } } }),
-    ).toBeNull()
-  })
-
-  it('accepts the reserved door surface texture key', () => {
+    // Ключ objectTextures — произвольный стабильный слаг варианта (этап 32).
     expect(
       validateTextureManifest({
         ...VALID,
-        objectTextures: { door: { path: 'sprites/objects/door_wooden.png' } },
+        objectTextures: { 'very-unique-workbench-v1': { path: 'a.png' } },
       }),
     ).toEqual({
       version: 2,
-      tileTextures: {
-        floor: { path: 'sprites/tiles/floor_wood.png', size: 256 },
-        grass: { path: 'sprites/tiles/grass.png', size: 512 },
-      },
-      objectTextures: { door: { path: 'sprites/objects/door_wooden.png' } },
+      tileTextures: VALID.tileTextures,
+      objectTextures: { 'very-unique-workbench-v1': { path: 'a.png' } },
     })
+    // Пустой ключ недопустим.
+    expect(
+      validateTextureManifest({ ...VALID, objectTextures: { '': { path: 'a.png' } } }),
+    ).toBeNull()
   })
 
   it('rejects missing sections, bad paths and bad sizes', () => {
@@ -109,8 +94,8 @@ describe('validateTextureManifest', () => {
         tileTextures: { floor: { path: 'x.png', size: Number.NaN } },
       }),
     ).toBeNull()
-    expect(validateTextureManifest({ ...VALID, objectTextures: { table: {} } })).toBeNull()
-    expect(validateTextureManifest({ ...VALID, objectTextures: { table: 42 } })).toBeNull()
+    expect(validateTextureManifest({ ...VALID, objectTextures: { 'table-wooden': {} } })).toBeNull()
+    expect(validateTextureManifest({ ...VALID, objectTextures: { 'table-wooden': 42 } })).toBeNull()
     expect(validateTextureManifest({ ...VALID, tileTextures: { floor: 42 } })).toBeNull()
   })
 
@@ -128,7 +113,7 @@ describe('validateTextureManifest', () => {
     ).toEqual({
       version: 2,
       tileTextures: { floor: { path: 'x.png', size: 256, pool: ['a.png', 'b.png'] } },
-      objectTextures: { table: { path: 'sprites/objects/table_wooden.png' } },
+      objectTextures: { 'table-wooden': { path: 'sprites/objects/table_wooden.png' } },
     })
     expect(
       validateTextureManifest({
@@ -164,66 +149,24 @@ describe('validateTextureManifest', () => {
 })
 
 describe('shipped texture manifest', () => {
-  it('validates and covers only known tiles and object kinds', () => {
+  it('validates and covers known tiles and all object variant imageIds', () => {
     const parsed = validateTextureManifest(textureManifest)
     expect(parsed).not.toBeNull()
 
     const tileKeys = Object.keys(parsed?.tileTextures ?? {})
     expect(tileKeys).toContain('floor')
     expect(tileKeys.every((key) => (TILE_TYPES as readonly string[]).includes(key))).toBe(true)
-    // Этап 29: пол — деревянная текстура 512×512.
     expect(parsed?.tileTextures.floor).toEqual({ path: 'sprites/tiles/floor_wood.png', size: 512 })
 
     const objectKeys = Object.keys(parsed?.objectTextures ?? {})
     expect(objectKeys.length).toBeGreaterThan(0)
-    // Keys are object kinds plus the reserved `door` surface texture.
-    expect(
-      objectKeys.every(
-        (key) => key === 'door' || (OBJECT_KINDS as readonly string[]).includes(key),
-      ),
-    ).toBe(true)
-    expect(objectKeys).toContain('door')
-    // Каждый вид объекта имеет собственный спрайт (иначе — цветной placeholder, этап 30).
+    // Ключи — слаги imageId вариантов (этап 32), а не kindId.
+    expect(objectKeys).toContain('table-wooden')
+    expect(objectKeys).toContain('door-wooden')
+    expect(objectKeys).not.toContain('table')
+    // У каждого вида есть хотя бы свой дефолтный вариант текстуры.
     for (const kind of OBJECT_KINDS) {
-      expect(objectKeys).toContain(kind)
+      expect(objectKeys).toContain(defaultImageIdForKind(kind))
     }
-  })
-})
-
-describe('validateElementManifest', () => {
-  it('accepts a valid pool manifest and an empty one', () => {
-    expect(validateElementManifest(VALID_ELEMENT)).toEqual({
-      version: 1,
-      items: {
-        'table-wooden': 'element-images/table-wooden.png',
-        'door-iron': 'element-images/door-iron.png',
-      },
-    })
-    expect(validateElementManifest({ version: 1, items: {} })).toEqual({ version: 1, items: {} })
-  })
-
-  it('accepts arbitrary imageIds (slugs not bound to the kind registry)', () => {
-    expect(
-      validateElementManifest({ version: 1, items: { 'very-unique-workbench-v1': 'a.png' } }),
-    ).toEqual({ version: 1, items: { 'very-unique-workbench-v1': 'a.png' } })
-  })
-
-  it('rejects non-objects, null, arrays and wrong versions', () => {
-    expect(validateElementManifest(null)).toBeNull()
-    expect(validateElementManifest([])).toBeNull()
-    expect(validateElementManifest({ version: 2, items: {} })).toBeNull()
-    expect(validateElementManifest({ items: {} })).toBeNull()
-  })
-
-  it('rejects missing items and non-string paths', () => {
-    expect(validateElementManifest({ version: 1 })).toBeNull()
-    expect(validateElementManifest({ version: 1, items: { 'table-wooden': '' } })).toBeNull()
-    expect(validateElementManifest({ version: 1, items: { 'table-wooden': 42 } })).toBeNull()
-    expect(validateElementManifest({ version: 1, items: [] })).toBeNull()
-  })
-
-  it('exposes the pool manifest path and schema version constants', () => {
-    expect(ELEMENT_IMAGE_MANIFEST_PATH).toBe('element-images/manifest.json')
-    expect(ELEMENT_IMAGE_MANIFEST_VERSION).toBe(1)
   })
 })

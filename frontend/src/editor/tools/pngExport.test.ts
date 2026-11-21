@@ -65,7 +65,6 @@ describe('renderToCanvas', () => {
       renderToCanvas(model, 64, {
         tileTextures: { floor: { image, size: 64 } },
         objectTextures: {},
-        elementImages: {},
       })
 
       expect(calls.some((c) => c.op === 'drawImage' && c.args[0] === image)).toBe(true)

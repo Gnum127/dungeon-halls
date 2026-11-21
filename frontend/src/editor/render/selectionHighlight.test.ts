@@ -11,7 +11,7 @@ describe('drawObjectSelection', () => {
     const { ctx, raw, calls } = makeFakeCtx()
     drawObjectSelection(
       ctx,
-      { id: 1, kindId: 'table', x: 1, y: 2, scale: { w: 2, h: 1 } },
+      { id: 1, kindId: 'table', x: 1, y: 2, scale: { w: 2, h: 1 }, imageId: 'table-wooden' },
       viewport,
     )
 
@@ -44,7 +44,11 @@ describe('drawObjectSelection', () => {
 
   it('uses a 1×1 footprint when scale is absent', () => {
     const { ctx, calls } = makeFakeCtx()
-    drawObjectSelection(ctx, { id: 2, kindId: 'chair', x: 0.5, y: 0.5 }, viewport)
+    drawObjectSelection(
+      ctx,
+      { id: 2, kindId: 'chair', x: 0.5, y: 0.5, imageId: 'chair-wooden' },
+      viewport,
+    )
 
     expect(calls.find((c) => c.op === 'strokeRect')?.args).toEqual([16, 16, 32, 32])
   })

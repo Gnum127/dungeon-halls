@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { footprintRect, resizeHandleAt, resizeHandlePoints, resizedFootprint } from './selection'
 import type { MapObject } from './types'
 
-const object: MapObject = { id: 1, kindId: 'table', x: 1, y: 2, scale: { w: 2, h: 3 } }
+const object: MapObject = {
+  id: 1,
+  kindId: 'table',
+  x: 1,
+  y: 2,
+  scale: { w: 2, h: 3 },
+  imageId: 'table-wooden',
+}
 
 describe('footprintRect / resizeHandlePoints', () => {
   it('derives the footprint and its four corners', () => {
@@ -16,7 +23,7 @@ describe('footprintRect / resizeHandlePoints', () => {
   })
 
   it('defaults a missing scale to 1×1', () => {
-    expect(footprintRect({ id: 1, kindId: 'chair', x: 4, y: 5 })).toEqual({
+    expect(footprintRect({ id: 1, kindId: 'chair', x: 4, y: 5, imageId: 'chair-wooden' })).toEqual({
       x: 4,
       y: 5,
       w: 1,
@@ -43,7 +50,7 @@ describe('resizeHandleAt', () => {
 
   it('does not turn a tiny 1×1 drag into a resize', () => {
     // 1×1 при мелком зуме: центр клетки (0.5,0.5) — «перемещение», не хендл.
-    const tiny: MapObject = { id: 9, kindId: 'chair', x: 0, y: 0 }
+    const tiny: MapObject = { id: 9, kindId: 'chair', x: 0, y: 0, imageId: 'chair-wooden' }
     expect(resizeHandleAt(tiny, { x: 0.5, y: 0.5 }, 8)).toBeNull()
     // У самого угла хендл всё ещё ловится.
     expect(resizeHandleAt(tiny, { x: 0.1, y: 0.1 }, 8)).toBe('nw')
@@ -101,7 +108,7 @@ describe('resizedFootprint', () => {
 
   it('snaps a fractional origin to integer cells (never a fractional size)', () => {
     // Объект, размещённый кликом, может иметь дробный origin (x=2.5).
-    const float = { id: 2, kindId: 'chair' as const, x: 2.5, y: 3.5 }
+    const float = { id: 2, kindId: 'chair' as const, x: 2.5, y: 3.5, imageId: 'chair-wooden' }
     // Округление границ: nw → (3,4); тянем se к (5,6) → размер 2×2.
     expect(resizedFootprint(float, 'se', { x: 5, y: 6 })).toEqual({
       x: 3,
@@ -119,7 +126,7 @@ describe('resizedFootprint', () => {
   })
 
   it('keeps at least 1×1 when the anchor sits at the grid origin', () => {
-    const atZero = { id: 3, kindId: 'chair' as const, x: 0, y: 0 }
+    const atZero = { id: 3, kindId: 'chair' as const, x: 0, y: 0, imageId: 'chair-wooden' }
     // Клампим origin в 0, но размер не вырождается в 0.
     expect(resizedFootprint(atZero, 'se', { x: -3, y: -3 })).toEqual({
       x: 0,

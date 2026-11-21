@@ -15,7 +15,7 @@ const ROWS = 8
 function withObject(x: number, y: number): MapModel {
   return {
     ...createEmptyMap(COLS, ROWS),
-    objects: [{ id: 1, kindId: 'torch', x, y }],
+    objects: [{ id: 1, kindId: 'torch', x, y, imageId: 'torch-wall' }],
   }
 }
 
@@ -151,7 +151,7 @@ describe('useCursorTool', () => {
   it('resizes the selected object by dragging a corner handle', () => {
     const model: MapModel = {
       ...createEmptyMap(COLS, ROWS),
-      objects: [{ id: 1, kindId: 'torch', x: 1, y: 1 }],
+      objects: [{ id: 1, kindId: 'torch', x: 1, y: 1, imageId: 'torch-wall' }],
     }
     const { canvas, dispatch } = setup(model, { type: 'object', id: 1 })
 
@@ -183,7 +183,7 @@ describe('useCursorTool', () => {
   it('moves (not resizes) a selected 1×1 object dragged from its centre', () => {
     const model: MapModel = {
       ...createEmptyMap(COLS, ROWS),
-      objects: [{ id: 1, kindId: 'chair', x: 1, y: 1 }],
+      objects: [{ id: 1, kindId: 'chair', x: 1, y: 1, imageId: 'chair-wooden' }],
     }
     const { canvas, dispatch } = setup(model, { type: 'object', id: 1 })
 
@@ -210,7 +210,7 @@ describe('useCursorTool', () => {
     const previews: unknown[] = []
     const model: MapModel = {
       ...createEmptyMap(COLS, ROWS),
-      objects: [{ id: 1, kindId: 'torch', x: 1, y: 1 }],
+      objects: [{ id: 1, kindId: 'torch', x: 1, y: 1, imageId: 'torch-wall' }],
     }
     const { canvas, dispatch } = setup(model, { type: 'object', id: 1 }, true, (preview) =>
       previews.push(preview),
@@ -304,7 +304,7 @@ describe('useCursorTool', () => {
   it('moves a footprint that overhangs the right edge (origin stays inside)', () => {
     const model: MapModel = {
       ...createEmptyMap(COLS, ROWS),
-      objects: [{ id: 1, kindId: 'torch', x: 1, y: 1, scale: { w: 2, h: 1 } }],
+      objects: [{ id: 1, kindId: 'torch', x: 1, y: 1, scale: { w: 2, h: 1 }, imageId: 'torch-wall' }],
     }
     const { canvas, dispatch } = setup(model)
 
@@ -325,8 +325,8 @@ describe('useCursorTool', () => {
     const model: MapModel = {
       ...createEmptyMap(COLS, ROWS),
       objects: [
-        { id: 1, kindId: 'torch', x: 1, y: 1 },
-        { id: 2, kindId: 'torch', x: 3, y: 2 },
+        { id: 1, kindId: 'torch', x: 1, y: 1, imageId: 'torch-wall' },
+        { id: 2, kindId: 'torch', x: 3, y: 2, imageId: 'torch-wall' },
       ],
     }
     const { canvas, dispatch } = setup(model)

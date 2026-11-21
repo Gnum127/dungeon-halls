@@ -1,4 +1,4 @@
-import { isKnownKind } from './objects'
+import { isKnownKind, isVariantOfKind } from './objects'
 import { isValidLightColor, isValidLightRadius } from './lights'
 import { isMapDimension } from '@/config/map.config'
 import { assertValidRegion, isTileTypeName, isValidPolygon } from './regions'
@@ -214,22 +214,20 @@ function parseObjects(value: unknown): MapObject[] {
       parsedScale = { w: w as number, h: h as number }
     }
 
-    let parsedImageId: string | null | undefined
-    if (imageId !== undefined) {
-      if (imageId !== null && (typeof imageId !== 'string' || imageId.length === 0)) {
-        throw new MapLoadError('Object imageId must be null or a non-empty string')
-      }
-      parsedImageId = imageId
+    let parsedImageId: string
+    if (typeof imageId !== 'string' || !isVariantOfKind(imageId, kindId)) {
+      throw new MapLoadError(`Object imageId must be a variant of kind ${kindId}`)
     }
+    parsedImageId = imageId
 
     const object: MapObject = {
       id: id as number,
       kindId,
       x,
       y,
+      imageId: parsedImageId,
       ...(parsedRotation !== undefined && { rotation: parsedRotation }),
       ...(parsedScale !== undefined && { scale: parsedScale }),
-      ...(parsedImageId !== undefined && { imageId: parsedImageId }),
     }
     objects.push(object)
   }
@@ -298,9 +296,9 @@ export function serializeMap(model: MapModel): string {
       kindId: object.kindId,
       x: object.x,
       y: object.y,
+      imageId: object.imageId,
       ...(object.rotation !== undefined && { rotation: object.rotation }),
       ...(object.scale !== undefined && { scale: { ...object.scale } }),
-      ...(object.imageId !== undefined && { imageId: object.imageId }),
     })),
     lights: model.lights.map((light) => ({ ...light })),
   })

@@ -230,6 +230,18 @@ describe('objects', () => {
       applyCommand(makeMap(), { kind: 'addObject', x: -1, y: 0, kindId: 'chair' }),
     ).toThrow(RangeError)
   })
+
+  it('rejects an addObject whose imageId is not a variant of the kind', () => {
+    expect(() =>
+      applyCommand(makeMap(), {
+        kind: 'addObject',
+        x: 0,
+        y: 0,
+        kindId: 'table',
+        imageId: 'chair-wooden',
+      }),
+    ).toThrow(/imageId/)
+  })
 })
 
 describe('lights', () => {

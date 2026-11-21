@@ -226,7 +226,7 @@ export function EditorPage() {
             <ObjectPalette
               activeKindId={tool.type === 'object' ? tool.kindId : null}
               onSelectKind={selectObjectKind}
-              imageId={tool.type === 'object' ? (tool.imageId ?? '') : ''}
+              imageId={tool.type === 'object' ? tool.imageId : ''}
               onSelectImage={changeObjectImage}
             />
           </SectionPanel>

@@ -108,7 +108,7 @@ describe('OBJECT_KIND_REGISTRY', () => {
 describe('object variants', () => {
   const objectKeys = new Set(Object.keys(textureManifest.objectTextures))
 
-  it('gives every kind at least one variant with a unique imageId and label', () => {
+  it('gives every kind at least one variant with a unique imageId', () => {
     const seen = new Set<string>()
     for (const entry of OBJECT_KIND_ENTRIES) {
       expect(entry.variants.length).toBeGreaterThan(0)
@@ -196,7 +196,9 @@ describe('footprint utilities', () => {
     expect(footprintInBounds(obj(1, 9, 9, 2, 2))).toBe(true)
     expect(footprintInBounds(obj(1, -1, 0))).toBe(false)
     expect(footprintInBounds(obj(1, 0, -0.5))).toBe(false)
-    expect(footprintInBounds({ id: 1, kindId: 'table', x: Number.NaN, y: 0, imageId: 'table-wooden' })).toBe(false)
+    expect(
+      footprintInBounds({ id: 1, kindId: 'table', x: Number.NaN, y: 0, imageId: 'table-wooden' }),
+    ).toBe(false)
   })
 
   it('isFootprintFree detects overlapping and non-overlapping areas', () => {

@@ -12,6 +12,18 @@ function leafKeys(value: unknown, prefix = ''): string[] {
   return keys
 }
 
+function resolveKey(resource: object, key: string): unknown {
+  return key
+    .split('.')
+    .reduce<unknown>(
+      (node, part) =>
+        node !== null && typeof node === 'object'
+          ? (node as Record<string, unknown>)[part]
+          : undefined,
+      resource,
+    )
+}
+
 describe('i18n locales', () => {
   it('keeps ru and en key sets identical', () => {
     expect([...leafKeys(ru)].sort()).toEqual([...leafKeys(en)].sort())
@@ -24,13 +36,9 @@ describe('i18n locales', () => {
   })
 
   it('covers every door catalog label in both locales', () => {
-    const enDoors = (en.editor as { doors: Record<string, string> }).doors
-    const ruDoors = (ru.editor as { doors: Record<string, string> }).doors
-    expect(enDoors.none).toBeTruthy()
     for (const entry of DOOR_CATALOG) {
-      const leaf = entry.labelKey.split('.').pop() as string
-      expect(enDoors[leaf]).toBeTruthy()
-      expect(ruDoors[leaf]).toBeTruthy()
+      expect(resolveKey(en, entry.labelKey)).toBeTruthy()
+      expect(resolveKey(ru, entry.labelKey)).toBeTruthy()
     }
   })
 })

@@ -162,13 +162,6 @@ export function isVariantOfKind(imageId: string, kindId: string): boolean {
   return variantsForKind(kindId).some((variant) => variant.imageId === imageId)
 }
 
-/** Является ли imageId вариантом ЛЮБОГО известного вида (для каталога дверей и манифеста). */
-export function isKnownObjectImage(imageId: string): boolean {
-  return OBJECT_KIND_ENTRIES.some((entry) =>
-    entry.variants.some((variant) => variant.imageId === imageId),
-  )
-}
-
 // ---------------------------------------------------------------------------
 // Footprint utilities
 // ---------------------------------------------------------------------------

@@ -54,6 +54,7 @@ describe('toolUsesHoverSnap', () => {
         kindId: 'torch',
         rotation: 0,
         scale: { w: 1, h: 1 },
+        imageId: 'torch-wall',
       }),
     ).toBe(false)
   })
@@ -73,6 +74,7 @@ describe('toolPaintsTexture', () => {
         kindId: 'torch',
         rotation: 0,
         scale: { w: 1, h: 1 },
+        imageId: 'torch-wall',
       }),
     ).toBe(false)
   })

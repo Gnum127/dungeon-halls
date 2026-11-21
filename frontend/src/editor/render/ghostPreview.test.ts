@@ -11,6 +11,7 @@ const TOOL: Extract<EditorTool, { type: 'object' }> = {
   kindId: 'torch',
   rotation: 0,
   scale: { w: 2, h: 1 },
+  imageId: 'torch-wall',
 }
 
 describe('drawGhostPreview', () => {

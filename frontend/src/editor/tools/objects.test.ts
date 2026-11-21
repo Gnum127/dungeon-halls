@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createEmptyMap } from '../model/createEmptyMap'
+import { defaultImageIdForKind } from '../model/objects'
 import type { MapModel, MapObject } from '../model/types'
 import { topmostObjectAt } from './objects'
 
@@ -17,6 +18,7 @@ function makeModel(
       kindId,
       x,
       y,
+      imageId: defaultImageIdForKind(kindId) ?? 'table-wooden',
       ...(w !== undefined && h !== undefined && { scale: { w, h } }),
     })),
   }

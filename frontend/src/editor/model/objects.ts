@@ -3,6 +3,16 @@ import type { MapObject, ObjectScale } from './types'
 export type ObjectCategory = 'structural' | 'furniture' | 'dungeon'
 
 /**
+ * Вариант отображения вида (этап 32): конкретный `imageId` из
+ * `sprites/manifest.json.objectTextures` + ключ i18n его названия.
+ * Порядок вариантов = порядок в UI; первый — «дефолт» при размещении.
+ */
+export interface ObjectVariant {
+  readonly imageId: string
+  readonly labelKey: string
+}
+
+/**
  * Реестр видов объектов — данные, а не логика: новый вид добавляется
  * записью сюда (+ ключи i18n), без изменения кода потребителей.
  */
@@ -11,61 +21,66 @@ export const OBJECT_KIND_REGISTRY = {
     labelKey: 'editor.objects.table',
     color: '#8a5a2b',
     category: 'furniture' as const,
-    defaultScale: { w: 2, h: 1 },
-    defaultImage: 'table-wooden',
-    imagePool: ['table-wooden', 'table-round'],
-    scales: [
-      { w: 1, h: 1 },
-      { w: 1, h: 2 },
-      { w: 2, h: 1 },
-      { w: 2, h: 2 },
+    defaultScale: { w: 2, h: 2 },
+    variants: [
+      { imageId: 'table-wooden', labelKey: 'editor.objects.variants.tableWooden' },
+      { imageId: 'table-round', labelKey: 'editor.objects.variants.tableRound' },
     ],
   },
   chair: {
     labelKey: 'editor.objects.chair',
     color: '#6b4423',
     category: 'furniture' as const,
-    defaultImage: 'chair-wooden',
-    imagePool: ['chair-wooden', 'chair-stool'],
+    variants: [
+      { imageId: 'chair-wooden', labelKey: 'editor.objects.variants.chairWooden' },
+      { imageId: 'chair-stool', labelKey: 'editor.objects.variants.chairStool' },
+    ],
   },
   chest: {
     labelKey: 'editor.objects.chest',
     color: '#9c6b30',
     category: 'furniture' as const,
-    defaultImage: 'chest-wooden',
-    imagePool: ['chest-wooden', 'chest-mimic'],
+    variants: [
+      { imageId: 'chest-wooden', labelKey: 'editor.objects.variants.chestWooden' },
+      { imageId: 'chest-metal', labelKey: 'editor.objects.variants.chestMetal' },
+      { imageId: 'chest-mimic', labelKey: 'editor.objects.variants.chestMimic' },
+    ],
   },
   barrel: {
     labelKey: 'editor.objects.barrel',
     color: '#7a5a2b',
     category: 'furniture' as const,
-    defaultImage: 'barrel-wooden',
-    imagePool: ['barrel-wooden', 'barrel-crate'],
+    variants: [
+      { imageId: 'barrel-wooden', labelKey: 'editor.objects.variants.barrelWooden' },
+      { imageId: 'barrel-broken', labelKey: 'editor.objects.variants.barrelBroken' },
+    ],
   },
   torch: {
     labelKey: 'editor.objects.torch',
     color: '#e08a2d',
     category: 'dungeon' as const,
-    defaultImage: 'torch-wall',
-    imagePool: ['torch-wall', 'torch-stand'],
+    variants: [
+      { imageId: 'torch-wall', labelKey: 'editor.objects.variants.torchWall' },
+      { imageId: 'torch-stand', labelKey: 'editor.objects.variants.torchStand' },
+    ],
   },
   bush: {
     labelKey: 'editor.objects.bush',
     color: '#2d6b2d',
     category: 'dungeon' as const,
-    defaultImage: 'bush-green',
-    imagePool: ['bush-green', 'bush-barren'],
+    variants: [
+      { imageId: 'bush-green', labelKey: 'editor.objects.variants.bushGreen' },
+      { imageId: 'bush-barren', labelKey: 'editor.objects.variants.bushBarren' },
+    ],
   },
   tree: {
     labelKey: 'editor.objects.tree',
     color: '#2d5a1e',
     category: 'dungeon' as const,
     defaultScale: { w: 2, h: 2 },
-    defaultImage: 'tree-oak',
-    imagePool: ['tree-oak'],
-    scales: [
-      { w: 1, h: 1 },
-      { w: 2, h: 2 },
+    variants: [
+      { imageId: 'tree-green', labelKey: 'editor.objects.variants.treeGreen' },
+      { imageId: 'tree-barren', labelKey: 'editor.objects.variants.treeBarren' },
     ],
   },
   rock: {
@@ -73,21 +88,16 @@ export const OBJECT_KIND_REGISTRY = {
     color: '#6e6e78',
     category: 'dungeon' as const,
     defaultScale: { w: 2, h: 2 },
-    defaultImage: 'rock-boulder',
-    imagePool: ['rock-boulder', 'rock-cave'],
-    scales: [
-      { w: 1, h: 1 },
-      { w: 2, h: 2 },
+    variants: [
+      { imageId: 'rock-boulder', labelKey: 'editor.objects.variants.rockBoulder' },
+      { imageId: 'rock-cave', labelKey: 'editor.objects.variants.rockCave' },
     ],
   },
   ladder: {
     labelKey: 'editor.objects.ladder',
     color: '#8a6e4b',
     category: 'dungeon' as const,
-    defaultScale: { w: 1, h: 1 },
-    defaultImage: 'ladder-wooden',
-    imagePool: ['ladder-wooden'],
-    scales: [{ w: 1, h: 1 }],
+    variants: [{ imageId: 'ladder-wooden', labelKey: 'editor.objects.variants.ladderWooden' }],
   },
 } as const
 
@@ -98,18 +108,14 @@ export interface ObjectKindEntry {
   readonly labelKey: string
   readonly color: string
   readonly category: ObjectCategory
+  /** Стартовый размер при размещении; отсутствует = 1×1. */
   readonly defaultScale?: ObjectScale
-  /** Доступные размеры фигуры; отсутствует = одноклеточный вид без кнопки «Размер». */
-  readonly scales?: ReadonlyArray<ObjectScale>
-  /** Изображение вида по умолчанию: стабильный imageId из пула element-images. */
-  readonly defaultImage?: string
-  /** Доступные для пикера imageId пула; defaultImage обязан быть одним из них. */
-  readonly imagePool?: ReadonlyArray<string>
+  /** Варианты отображения вида; первый — «дефолт» при размещении. */
+  readonly variants: readonly ObjectVariant[]
 }
 
 /**
  * Порядок видов в UI фиксируется порядком записей реестра.
- * Всегда должен содержать `defaultScale` (или 1×1) внутри `scales`.
  */
 export const OBJECT_KIND_ENTRIES: readonly ObjectKindEntry[] = (
   Object.keys(OBJECT_KIND_REGISTRY) as ObjectKindId[]
@@ -120,10 +126,8 @@ export const OBJECT_KIND_ENTRIES: readonly ObjectKindEntry[] = (
     labelKey: entry.labelKey,
     color: entry.color,
     category: entry.category,
+    variants: entry.variants,
     ...('defaultScale' in entry && { defaultScale: entry.defaultScale }),
-    ...('scales' in entry && { scales: entry.scales }),
-    ...('defaultImage' in entry && { defaultImage: entry.defaultImage }),
-    ...('imagePool' in entry && { imagePool: entry.imagePool }),
   }
 })
 
@@ -139,37 +143,30 @@ export function isKnownKind(kindId: string): kindId is ObjectKindId {
   return Object.hasOwn(OBJECT_KIND_REGISTRY, kindId)
 }
 
-/**
- * Следующий размер вида по списку `scales` (с заворотом в конец списка).
- * Холостого цикла нет: повторный вызов всегда двигает вперёд.
- * Для вида без `scales` возвращает текущее значение без изменений
- * (кнопка «Размер» для таких видов не показывается).
- */
-export function cycleScale(kindId: ObjectKindId, current: ObjectScale): ObjectScale {
-  const scales = (OBJECT_KIND_REGISTRY[kindId] as { readonly scales?: ReadonlyArray<ObjectScale> })
-    .scales
-  if (!scales || scales.length === 0) return current
-  const index = scales.findIndex((scale) => scale.w === current.w && scale.h === current.h)
-  return scales[(index + 1) % scales.length]
+function entryForKind(kindId: ObjectKindId): ObjectKindEntry | undefined {
+  return OBJECT_KIND_ENTRIES.find((entry) => entry.id === kindId)
 }
 
-/** Пул imageId вида (пустой массив, если у вида нет пикера текстуры). */
-export function imagePoolForKind(kindId: ObjectKindId): readonly string[] {
-  const entry = OBJECT_KIND_ENTRIES.find((candidate) => candidate.id === kindId)
-  return entry?.imagePool ?? []
+/** Варианты отображения вида (пустой массив, если вид неизвестен). */
+export function variantsForKind(kindId: string): readonly ObjectVariant[] {
+  return isKnownKind(kindId) ? (entryForKind(kindId)?.variants ?? []) : []
 }
 
-/**
- * Приводит выбранный imageId к виду: текстуру чужого пула сбрасывает в
- * «по умолчанию» (`undefined`), `null` («без текстуры») и валидную строку
- * оставляет как есть. Не переносит текстуру одного вида на другой.
- */
-export function imageIdForKind(
-  imageId: string | null | undefined,
-  kindId: ObjectKindId,
-): string | null | undefined {
-  if (imageId === null || imageId === undefined) return imageId
-  return imagePoolForKind(kindId).includes(imageId) ? imageId : undefined
+/** imageId варианта по умолчанию (первого) для вида; undefined — вид без вариантов. */
+export function defaultImageIdForKind(kindId: string): string | undefined {
+  return variantsForKind(kindId)[0]?.imageId
+}
+
+/** Является ли imageId одним из вариантов вида (используется в валидации). */
+export function isVariantOfKind(imageId: string, kindId: string): boolean {
+  return variantsForKind(kindId).some((variant) => variant.imageId === imageId)
+}
+
+/** Является ли imageId вариантом ЛЮБОГО известного вида (для каталога дверей и манифеста). */
+export function isKnownObjectImage(imageId: string): boolean {
+  return OBJECT_KIND_ENTRIES.some((entry) =>
+    entry.variants.some((variant) => variant.imageId === imageId),
+  )
 }
 
 // ---------------------------------------------------------------------------

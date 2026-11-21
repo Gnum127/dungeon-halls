@@ -1,9 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ObjectCategory, ObjectKindEntry, ObjectKindId } from '../model/objects'
-import type { ObjectRotation, ObjectScale } from '../model/types'
 import { OBJECT_KIND_ENTRIES } from '../model/objects'
-import { NO_IMAGE_SELECT_VALUE, imageIdToSelectValue, selectValueToImageId } from './imageSelect'
 import styles from './ObjectPalette.module.css'
 
 const CATEGORY_ORDER: ObjectCategory[] = ['structural', 'furniture', 'dungeon']
@@ -25,83 +23,47 @@ interface ObjectPaletteProps {
   /** kindId активного инструмента-объекта, иначе null. */
   activeKindId: ObjectKindId | null
   onSelectKind: (kindId: ObjectKindId) => void
-  objectRotation: ObjectRotation
-  objectScale: ObjectScale
-  onRotate: () => void
-  /** Цикл по доступным размерам активного вида («Размер»). */
-  onResize: () => void
-  /** Выбранное изображение для будущих размещений (этап 28):
-   * `undefined` — по умолчанию, `null` — без текстуры, строка — ассет. */
-  imageId: string | null | undefined
-  onSelectImage: (imageId: string | null | undefined) => void
+  /** Выбранный вариант отображения для будущих размещений (этап 32). */
+  imageId: string
+  onSelectImage: (imageId: string) => void
 }
 
 /**
- * Палитра объектов: категории и виды, поворот/размер и выбор изображения
- * активного вида. Выбор объекта — по клику; режим перемещения — «Курсор»
- * из нижней плашки.
+ * Палитра объектов: категории и виды, выбор варианта отображения активного
+ * вида. Размер и угол при построении не задаются (этап 32): размер берётся из
+ * `defaultScale`, растягивание и поворот — над готовым объектом («Курсор»).
  */
 export function ObjectPalette({
   activeKindId,
   onSelectKind,
-  objectRotation,
-  objectScale,
-  onRotate,
-  onResize,
   imageId,
   onSelectImage,
 }: ObjectPaletteProps) {
   const { t } = useTranslation()
   const [collapsed, setCollapsed] = useState<Partial<Record<ObjectCategory, boolean>>>({})
 
-  const isActive = activeKindId !== null
   const activeKind = activeKindId
     ? OBJECT_KIND_ENTRIES.find((entry) => entry.id === activeKindId)
     : undefined
-  const hasSizes = (activeKind?.scales?.length ?? 0) > 1
-  const hasImagePool = activeKind?.imagePool !== undefined
+  const variants = activeKind?.variants ?? []
 
   return (
     <div className={styles.palette}>
-      {isActive && (
-        <div className={styles.rotationBar}>
-          <span className={styles.rotationLabel}>{objectRotation}°</span>
-          <button
-            type="button"
-            className={styles.rotateButton}
-            onClick={onRotate}
-            title={t('editor.objects.rotate')}
-          >
-            ↻
-          </button>
-          {hasSizes && (
-            <>
-              <button
-                type="button"
-                className={styles.sizeButton}
-                onClick={onResize}
-                title={t('editor.objects.resize')}
-              >
-                ▦
-              </button>
-              <span className={styles.scaleBadge}>
-                {objectScale.w}×{objectScale.h}
-              </span>
-            </>
-          )}
-          {hasImagePool && activeKindId && activeKind && (
+      {activeKind && variants.length > 0 && (
+        <div className={styles.variantBar}>
+          {variants.length === 1 ? (
+            <span className={styles.variantLabel}>{t(variants[0].labelKey)}</span>
+          ) : (
             <select
               className={styles.imagePick}
               aria-label={t('editor.objects.image')}
               title={t('editor.objects.image')}
-              value={imageIdToSelectValue(imageId)}
-              onChange={(e) => onSelectImage(selectValueToImageId(e.target.value))}
+              value={imageId}
+              onChange={(event) => onSelectImage(event.target.value)}
             >
-              <option value="">{t('editor.objects.imageDefault')}</option>
-              <option value={NO_IMAGE_SELECT_VALUE}>{t('editor.objects.imageNone')}</option>
-              {activeKind.imagePool?.map((imageIdOption) => (
-                <option key={imageIdOption} value={imageIdOption}>
-                  {imageIdOption}
+              {variants.map((variant) => (
+                <option key={variant.imageId} value={variant.imageId}>
+                  {t(variant.labelKey)}
                 </option>
               ))}
             </select>
@@ -137,11 +99,6 @@ export function ObjectPalette({
                   >
                     <span style={{ backgroundColor: kind.color }} className={styles.dot} />
                     <span className={styles.name}>{t(kind.labelKey)}</span>
-                    {kind.defaultScale && (
-                      <span className={styles.scaleBadge}>
-                        {kind.defaultScale.w}×{kind.defaultScale.h}
-                      </span>
-                    )}
                   </button>
                 ))}
               </div>

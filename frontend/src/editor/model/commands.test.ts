@@ -438,25 +438,17 @@ describe('setObject* commands (этап 28)', () => {
   const withObject = () =>
     applyCommand(makeMap(), { kind: 'addObject', x: 1, y: 1, kindId: 'table' })
 
-  it('sets the per-instance image and no-ops on the same value', () => {
+  it('sets the per-instance variant image and no-ops on the same value', () => {
     const model = withObject()
     const id = model.objects[0].id
+    expect(model.objects[0].imageId).toBe('table-wooden')
     const next = applyCommand(model, { kind: 'setObjectImage', id, imageId: 'table-round' })
     expect(next.objects[0].imageId).toBe('table-round')
     expect(applyCommand(next, { kind: 'setObjectImage', id, imageId: 'table-round' })).toBe(next)
-    expect(
-      applyCommand(model, { kind: 'setObjectImage', id, imageId: null }).objects[0],
-    ).toHaveProperty('imageId', null)
-  })
-
-  it('resets to the default image (undefined removes the property)', () => {
-    const model = withObject()
-    const id = model.objects[0].id
-    const withImage = applyCommand(model, { kind: 'setObjectImage', id, imageId: 'table-round' })
-    const reset = applyCommand(withImage, { kind: 'setObjectImage', id, imageId: undefined })
-    expect(reset.objects[0]).not.toHaveProperty('imageId')
-    // Повторный сброс — no-op.
-    expect(applyCommand(reset, { kind: 'setObjectImage', id, imageId: undefined })).toBe(reset)
+    // Вариант чужого вида — ошибка (нет «без текстуры»/«по умолчанию»).
+    expect(() =>
+      applyCommand(model, { kind: 'setObjectImage', id, imageId: 'chair-wooden' }),
+    ).toThrow(/imageId/)
   })
 
   it('sets scale/rotation, no-ops on the same value, rejects invalid input', () => {
@@ -479,9 +471,9 @@ describe('setObject* commands (этап 28)', () => {
     expect(() =>
       applyCommand(model, { kind: 'setObjectRotation', id, rotation: 45 as ObjectRotation }),
     ).toThrow(/rotation/)
-    expect(() => applyCommand(model, { kind: 'setObjectImage', id: 99, imageId: null })).toThrow(
-      /not found/,
-    )
+    expect(() =>
+      applyCommand(model, { kind: 'setObjectImage', id: 99, imageId: 'table-round' }),
+    ).toThrow(/not found/)
     expect(() => applyCommand(model, { kind: 'setObjectImage', id, imageId: '' })).toThrow(
       /imageId/,
     )
@@ -622,7 +614,7 @@ describe('replaceMap (invariants & aliasing)', () => {
           walls: [],
           doors: [],
           stairs: [],
-          objects: [{ id: 1, kindId: 'dragon', x: 0, y: 0 }],
+          objects: [{ id: 1, kindId: 'dragon', x: 0, y: 0, imageId: 'table-wooden' }],
           lights: [],
         },
       }),
@@ -640,8 +632,8 @@ describe('replaceMap (invariants & aliasing)', () => {
           doors: [],
           stairs: [],
           objects: [
-            { id: 1, kindId: 'chair', x: 0, y: 0 },
-            { id: 2, kindId: 'chair', x: 0, y: 0 },
+            { id: 1, kindId: 'chair', x: 0, y: 0, imageId: 'chair-wooden' },
+            { id: 2, kindId: 'chair', x: 0, y: 0, imageId: 'chair-wooden' },
           ],
           lights: [],
         },
@@ -657,8 +649,8 @@ describe('replaceMap (invariants & aliasing)', () => {
           doors: [],
           stairs: [],
           objects: [
-            { id: 1, kindId: 'chair', x: 0, y: 0 },
-            { id: 1, kindId: 'chair', x: 2, y: 2 },
+            { id: 1, kindId: 'chair', x: 0, y: 0, imageId: 'chair-wooden' },
+            { id: 1, kindId: 'chair', x: 2, y: 2, imageId: 'chair-wooden' },
           ],
           lights: [],
         },

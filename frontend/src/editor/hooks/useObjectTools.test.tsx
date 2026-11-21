@@ -17,6 +17,7 @@ const TOOL: Extract<EditorTool, { type: 'object' }> = {
   kindId: 'torch',
   rotation: 0,
   scale: { w: 1, h: 1 },
+  imageId: 'torch-wall',
 }
 
 interface HarnessProps {
@@ -88,6 +89,7 @@ describe('useObjectTools', () => {
       kindId: 'torch',
       rotation: 0,
       scale: { w: 1, h: 1 },
+      imageId: 'torch-wall',
     })
   })
 
@@ -143,7 +145,7 @@ describe('useObjectTools', () => {
   it('allows placing onto an occupied footprint (collisions removed, этап 28)', () => {
     const model: MapModel = {
       ...createEmptyMap(COLS, ROWS),
-      objects: [{ id: 1, kindId: 'torch', x: 1, y: 1 }],
+      objects: [{ id: 1, kindId: 'torch', x: 1, y: 1, imageId: 'torch-wall' }],
     }
     const { canvas, dispatch } = setup(model)
 
@@ -165,15 +167,6 @@ describe('useObjectTools', () => {
     )
   })
 
-  it('passes an explicit null imageId through to addObject (no texture)', () => {
-    const { canvas, dispatch } = setup(createEmptyMap(COLS, ROWS), { ...TOOL, imageId: null })
-    fireEvent.pointerDown(canvas, { button: 0, clientX: worldPx(1), clientY: worldPx(1) })
-    // null («без текстуры») не должен превращаться в undefined («по умолчанию»).
-    expect(dispatch).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'addObject', imageId: null }),
-    )
-  })
-
   it('is inert for a non-object tool', () => {
     const { canvas, dispatch } = setup(createEmptyMap(COLS, ROWS), { type: 'cursor' })
 
@@ -185,7 +178,7 @@ describe('useObjectTools', () => {
   it('allows a multi-cell footprint that overlaps another object (collisions removed)', () => {
     const model: MapModel = {
       ...createEmptyMap(COLS, ROWS),
-      objects: [{ id: 1, kindId: 'torch', x: 2, y: 2 }],
+      objects: [{ id: 1, kindId: 'torch', x: 2, y: 2, imageId: 'torch-wall' }],
     }
     const tool: EditorTool = { ...TOOL, scale: { w: 2, h: 1 } }
     const { canvas, dispatch } = setup(model, tool)

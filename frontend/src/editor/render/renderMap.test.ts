@@ -133,7 +133,7 @@ describe('renderMap', () => {
     const { ctx, calls } = makeFakeCtx()
     renderMap(
       ctx,
-      baseModel({ stairs, objects: [{ id: 1, kindId: 'torch', x: 1, y: 1 }] }),
+      baseModel({ stairs, objects: [{ id: 1, kindId: 'torch', x: 1, y: 1, imageId: 'torch-wall' }] }),
       viewport,
     )
 
@@ -289,14 +289,14 @@ describe('renderMap', () => {
     expect(doorRects).toHaveLength(1)
   })
 
-  it('falls back to a filled door when its texture is missing from the pool', () => {
+  it('falls back to a filled door when its variant texture is missing', () => {
     const door = {
       id: 'd1',
       a: { x: 1, y: 0 },
       b: { x: 2, y: 0 },
       imageId: 'door-iron',
     }
-    const textures = { tileTextures: {}, objectTextures: {}, elementImages: {} }
+    const textures = { tileTextures: {}, objectTextures: {} }
     const { ctx, calls } = makeFakeCtx()
     renderMap(ctx, baseModel({ doors: [door] }), viewport, textures)
 
@@ -318,7 +318,7 @@ describe('renderMap', () => {
     expect(calls.some((c) => c.op === 'drawImage')).toBe(false)
   })
 
-  it('draws a textured door from the element image pool', () => {
+  it('draws a door with its variant texture from objectTextures', () => {
     const door = {
       id: 'd1',
       a: { x: 1, y: 0 },
@@ -326,7 +326,7 @@ describe('renderMap', () => {
       imageId: 'door-iron',
     }
     const image = {} as HTMLImageElement
-    const textures = { tileTextures: {}, objectTextures: {}, elementImages: { 'door-iron': image } }
+    const textures = { tileTextures: {}, objectTextures: { 'door-iron': image } }
     const { ctx, calls } = makeFakeCtx()
     renderMap(ctx, baseModel({ doors: [door] }), viewport, textures)
 
@@ -334,59 +334,15 @@ describe('renderMap', () => {
     expect(calls.some((c) => c.op === 'fillRect' && c.fillStyle === DOOR_FILL_COLOR)).toBe(false)
   })
 
-  it('draws a door with the default door texture from the manifest', () => {
+  it('uses the default door texture when imageId is null', () => {
     const door = { id: 'd1', a: { x: 1, y: 0 }, b: { x: 2, y: 0 }, imageId: null }
     const image = {} as HTMLImageElement
-    const textures = { tileTextures: {}, objectTextures: { door: image }, elementImages: {} }
+    const textures = { tileTextures: {}, objectTextures: { 'door-wooden': image } }
     const { ctx, calls } = makeFakeCtx()
     renderMap(ctx, baseModel({ doors: [door] }), viewport, textures)
 
     expect(calls.some((c) => c.op === 'drawImage' && c.args[0] === image)).toBe(true)
     expect(calls.some((c) => c.op === 'fillRect' && c.fillStyle === DOOR_FILL_COLOR)).toBe(false)
-  })
-
-  it('prefers the per-instance element image over the default door texture', () => {
-    const door = {
-      id: 'd1',
-      a: { x: 1, y: 0 },
-      b: { x: 2, y: 0 },
-      imageId: 'door-iron',
-    }
-    const own = {} as HTMLImageElement
-    const fallback = {} as HTMLImageElement
-    const textures = {
-      tileTextures: {},
-      objectTextures: { door: fallback },
-      elementImages: { 'door-iron': own },
-    }
-    const { ctx, calls } = makeFakeCtx()
-    renderMap(ctx, baseModel({ doors: [door] }), viewport, textures)
-
-    const drawn = calls.find((c) => c.op === 'drawImage')
-    expect(drawn?.args[0]).toBe(own)
-  })
-
-  it('falls back to the default door texture when the instance image is missing', () => {
-    const door = {
-      id: 'd1',
-      a: { x: 1, y: 0 },
-      b: { x: 2, y: 0 },
-      imageId: 'door-iron',
-    }
-    const fallback = {} as HTMLImageElement
-    const textures = {
-      tileTextures: {},
-      objectTextures: { door: fallback },
-      elementImages: {},
-    }
-    const { ctx, calls } = makeFakeCtx()
-    renderMap(ctx, baseModel({ doors: [door] }), viewport, textures)
-
-    const drawn = calls.find((c) => c.op === 'drawImage')
-    expect(drawn?.args[0]).toBe(fallback)
-    expect(
-      calls.filter((c) => c.op === 'fillRect' && c.fillStyle === DOOR_FILL_COLOR),
-    ).toHaveLength(0)
   })
 
   it('rotates the door strip along the a–b segment', () => {
@@ -409,9 +365,13 @@ describe('renderMap', () => {
     expect(translate?.args).toEqual([2 * 32, 3 * 32])
   })
 
-  it('falls back to a colour ellipse for objects without a sprite', () => {
+  it('falls back to a colour ellipse when no texture is loaded', () => {
     const { ctx, calls } = makeFakeCtx()
-    renderMap(ctx, baseModel({ objects: [{ id: 1, kindId: 'torch', x: 1, y: 1 }] }), viewport)
+    renderMap(
+      ctx,
+      baseModel({ objects: [{ id: 1, kindId: 'torch', x: 1, y: 1, imageId: 'torch-wall' }] }),
+      viewport,
+    )
 
     expect(calls.some((c) => c.op === 'fill' && c.fillStyle === OBJECT_COLORS.torch)).toBe(true)
   })
@@ -421,7 +381,9 @@ describe('renderMap', () => {
     renderMap(
       ctx,
       baseModel({
-        objects: [{ id: 1, kindId: 'torch', x: 1.5, y: 2, scale: { w: 2, h: 1 } }],
+        objects: [
+          { id: 1, kindId: 'torch', x: 1.5, y: 2, scale: { w: 2, h: 1 }, imageId: 'torch-wall' },
+        ],
       }),
       viewport,
     )
@@ -442,7 +404,10 @@ describe('renderMap', () => {
     const { ctx, calls } = makeFakeCtx()
     renderMap(
       ctx,
-      baseModel({ objects: [{ id: 1, kindId: 'torch', x: 1, y: 1 }], walls: [wall] }),
+      baseModel({
+        objects: [{ id: 1, kindId: 'torch', x: 1, y: 1, imageId: 'torch-wall' }],
+        walls: [wall],
+      }),
       viewport,
     )
 
@@ -480,13 +445,17 @@ describe('renderMap', () => {
     expect(calls.some((c) => c.op === 'fill' && c.fillStyle === LIGHT_GLOW_COLOR)).toBe(false)
   })
 
-  it('draws an object with its texture stretched to the footprint', () => {
+  it('draws an object with its variant texture stretched to the footprint', () => {
     const image = {} as HTMLImageElement
-    const textures = { tileTextures: {}, objectTextures: { table: image }, elementImages: {} }
+    const textures = { tileTextures: {}, objectTextures: { 'table-wooden': image } }
     const { ctx, calls } = makeFakeCtx()
     renderMap(
       ctx,
-      baseModel({ objects: [{ id: 1, kindId: 'table', x: 1, y: 1, scale: { w: 2, h: 1 } }] }),
+      baseModel({
+        objects: [
+          { id: 1, kindId: 'table', x: 1, y: 1, scale: { w: 2, h: 1 }, imageId: 'table-wooden' },
+        ],
+      }),
       viewport,
       textures,
     )
@@ -500,11 +469,15 @@ describe('renderMap', () => {
 
   it('rotates an object texture around its centre', () => {
     const image = {} as HTMLImageElement
-    const textures = { tileTextures: {}, objectTextures: { table: image }, elementImages: {} }
+    const textures = { tileTextures: {}, objectTextures: { 'table-wooden': image } }
     const { ctx, calls, raw } = makeFakeCtx()
     renderMap(
       ctx,
-      baseModel({ objects: [{ id: 1, kindId: 'table', x: 1, y: 1, rotation: 90 }] }),
+      baseModel({
+        objects: [
+          { id: 1, kindId: 'table', x: 1, y: 1, rotation: 90, imageId: 'table-wooden' },
+        ],
+      }),
       viewport,
       textures,
     )
@@ -513,13 +486,12 @@ describe('renderMap', () => {
     expect(calls.some((c) => c.op === 'drawImage' && c.args[0] === image)).toBe(true)
   })
 
-  it('prefers the per-instance imageId over the kind texture', () => {
-    const texture = {} as HTMLImageElement
-    const own = {} as HTMLImageElement
+  it('resolves the texture by the instance variant imageId', () => {
+    const wooden = {} as HTMLImageElement
+    const round = {} as HTMLImageElement
     const textures = {
       tileTextures: {},
-      objectTextures: { table: texture },
-      elementImages: { 'table-round': own },
+      objectTextures: { 'table-wooden': wooden, 'table-round': round },
     }
     const { ctx, calls } = makeFakeCtx()
     renderMap(
@@ -530,40 +502,16 @@ describe('renderMap', () => {
     )
 
     const drawn = calls.filter((c) => c.op === 'drawImage').map((c) => c.args[0])
-    expect(drawn).toContain(own)
-    expect(drawn).not.toContain(texture)
+    expect(drawn).toContain(round)
+    expect(drawn).not.toContain(wooden)
   })
 
-  it('falls through to the kind texture when the instance image is absent', () => {
-    const texture = {} as HTMLImageElement
-    const textures = {
-      tileTextures: {},
-      objectTextures: { table: texture },
-      elementImages: {},
-    }
+  it('falls back to a colour swatch when the variant texture is missing', () => {
+    const textures = { tileTextures: {}, objectTextures: {} }
     const { ctx, calls } = makeFakeCtx()
     renderMap(
       ctx,
       baseModel({ objects: [{ id: 1, kindId: 'table', x: 1, y: 1, imageId: 'table-round' }] }),
-      viewport,
-      textures,
-    )
-
-    expect(calls.some((c) => c.op === 'drawImage' && c.args[0] === texture)).toBe(true)
-  })
-
-  it('treats an explicit null imageId as a colour swatch (no texture)', () => {
-    const texture = {} as HTMLImageElement
-    const defaultImage = {} as HTMLImageElement
-    const textures = {
-      tileTextures: {},
-      objectTextures: { table: texture },
-      elementImages: { 'table-wooden': defaultImage },
-    }
-    const { ctx, calls } = makeFakeCtx()
-    renderMap(
-      ctx,
-      baseModel({ objects: [{ id: 1, kindId: 'table', x: 1, y: 1, imageId: null }] }),
       viewport,
       textures,
     )
@@ -572,70 +520,12 @@ describe('renderMap', () => {
     expect(calls.some((c) => c.op === 'fill' && c.fillStyle === OBJECT_COLORS.table)).toBe(true)
   })
 
-  it('falls back to the kind default element image when no texture is loaded', () => {
-    const fallback = {} as HTMLImageElement
-    const textures = {
-      tileTextures: {},
-      objectTextures: {},
-      elementImages: { 'table-wooden': fallback },
-    }
-    const { ctx, calls } = makeFakeCtx()
-    renderMap(
-      ctx,
-      baseModel({ objects: [{ id: 1, kindId: 'table', x: 1, y: 1 }] }),
-      viewport,
-      textures,
-    )
-
-    expect(calls.some((c) => c.op === 'drawImage' && c.args[0] === fallback)).toBe(true)
-  })
-
-  it('falls back to the kind default element image when an instance image is missing', () => {
-    const fallback = {} as HTMLImageElement
-    const textures = {
-      tileTextures: {},
-      objectTextures: {},
-      elementImages: { 'table-wooden': fallback },
-    }
-    const { ctx, calls } = makeFakeCtx()
-    renderMap(
-      ctx,
-      baseModel({ objects: [{ id: 1, kindId: 'table', x: 1, y: 1, imageId: 'gone' }] }),
-      viewport,
-      textures,
-    )
-
-    expect(calls.some((c) => c.op === 'drawImage' && c.args[0] === fallback)).toBe(true)
-  })
-
-  it('prefers the kind object texture over its default element image', () => {
-    const texture = {} as HTMLImageElement
-    const elementImage = {} as HTMLImageElement
-    const textures = {
-      tileTextures: {},
-      objectTextures: { table: texture },
-      elementImages: { 'table-wooden': elementImage },
-    }
-    const { ctx, calls } = makeFakeCtx()
-    renderMap(
-      ctx,
-      baseModel({ objects: [{ id: 1, kindId: 'table', x: 1, y: 1 }] }),
-      viewport,
-      textures,
-    )
-
-    const drawn = calls.filter((c) => c.op === 'drawImage').map((c) => c.args[0])
-    expect(drawn).toContain(texture)
-    expect(drawn).not.toContain(elementImage)
-  })
-
   it('draws grid lines over landscape textures and stairs, under points and objects', () => {
     const regionImage = {} as HTMLImageElement
     const objectImage = {} as HTMLImageElement
     const textures = {
       tileTextures: { floor: { image: regionImage, size: 64 } },
-      objectTextures: { table: objectImage },
-      elementImages: {},
+      objectTextures: { 'table-wooden': objectImage },
     }
     const region = createTerrainRegion('floor', square(0, 0, 4, 4), 0, 'r')
     const stairs = {
@@ -648,7 +538,7 @@ describe('renderMap', () => {
       baseModel({
         regions: [region],
         stairs: [stairs],
-        objects: [{ id: 1, kindId: 'table', x: 1, y: 1 }],
+        objects: [{ id: 1, kindId: 'table', x: 1, y: 1, imageId: 'table-wooden' }],
       }),
       viewport,
       textures,
@@ -677,7 +567,6 @@ describe('renderMap', () => {
     const textures = {
       tileTextures: { floor: { image, size: 64 } },
       objectTextures: {},
-      elementImages: {},
     }
     // size 64 = 1 клетка (ref 64); cellSize 32 → плитка 32px; 4×4 клетки → 4×4 плиток.
     const region = createTerrainRegion('floor', square(0, 0, 4, 4), 0, 'r')
@@ -696,7 +585,6 @@ describe('renderMap', () => {
     const textures = {
       tileTextures: { floor: { image, size: 128 } },
       objectTextures: {},
-      elementImages: {},
     }
     const region = createTerrainRegion('floor', square(0, 0, 4, 4), 0, 'r')
     const { ctx, calls } = makeFakeCtx(512, 512)
@@ -713,7 +601,6 @@ describe('renderMap', () => {
     const textures = {
       tileTextures: { floor: { image, size: 64 } },
       objectTextures: {},
-      elementImages: {},
     }
     // Регион не выровнен по мировому нулю; вьюпорт прокручен.
     const region = createTerrainRegion('floor', square(0.5, 0.5, 2.5, 1.5), 0, 'r')
@@ -733,7 +620,6 @@ describe('renderMap', () => {
     const textures = {
       tileTextures: { floor: { image, size: 64 } },
       objectTextures: {},
-      elementImages: {},
     }
     const side = Math.ceil(Math.sqrt(MAX_TEXTURE_TILES_PER_REGION)) + 1
     const region = createTerrainRegion('floor', square(0, 0, side, side), 0, 'r')
@@ -749,7 +635,6 @@ describe('renderMap', () => {
     const textures = {
       tileTextures: { floor: { image, size: 64 } },
       objectTextures: {},
-      elementImages: {},
     }
     const side = Math.floor(Math.sqrt(MAX_TEXTURE_TILES_PER_REGION)) - 2
     const region = createTerrainRegion('floor', square(0, 0, side, side), 0, 'r')
@@ -764,7 +649,6 @@ describe('renderMap', () => {
     const textures = {
       tileTextures: { floor: { image, size: 64 } },
       objectTextures: {},
-      elementImages: {},
     }
     const region = createTerrainRegion('floor', square(0, 0, 4, 4), 0, 'r')
     const first = makeFakeCtx()
@@ -793,7 +677,6 @@ describe('renderMap', () => {
     const textures = {
       tileTextures: { floor: { image: base, size: 64, pool: [variantA, variantB] } },
       objectTextures: {},
-      elementImages: {},
     }
     const region = createTerrainRegion('floor', square(0, 0, 4, 4), 0, 'r')
     const first = makeFakeCtx()

@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import elementManifest from '../../../public/element-images/manifest.json'
-import { DOOR_CATALOG, isKnownDoorImage } from './doorCatalog'
+import textureManifest from '../../../public/sprites/manifest.json'
+import { DEFAULT_DOOR_IMAGE_ID, DOOR_CATALOG, isKnownDoorImage } from './doorCatalog'
 
 describe('DOOR_CATALOG', () => {
-  it('offers at least three door kinds with unique ids and images', () => {
+  it('offers at least three door kinds with unique images', () => {
     expect(DOOR_CATALOG.length).toBeGreaterThanOrEqual(3)
-    const kindIds = DOOR_CATALOG.map((entry) => entry.doorKindId)
-    const imageIds = DOOR_CATALOG.map((entry) => entry.defaultImageId)
-    expect(new Set(kindIds).size).toBe(kindIds.length)
+    const imageIds = DOOR_CATALOG.map((entry) => entry.imageId)
     expect(new Set(imageIds).size).toBe(imageIds.length)
   })
 
@@ -17,11 +15,15 @@ describe('DOOR_CATALOG', () => {
     expect(labels.every((label) => label.length > 0)).toBe(true)
   })
 
-  it('references images that exist in the element-images manifest', () => {
-    const poolIds = new Set(Object.keys(elementManifest.items))
+  it('references images that exist in the texture manifest', () => {
+    const objectKeys = new Set(Object.keys(textureManifest.objectTextures))
     for (const entry of DOOR_CATALOG) {
-      expect(poolIds.has(entry.defaultImageId)).toBe(true)
+      expect(objectKeys.has(entry.imageId)).toBe(true)
     }
+  })
+
+  it('exposes the first catalog image as the default', () => {
+    expect(DEFAULT_DOOR_IMAGE_ID).toBe(DOOR_CATALOG[0].imageId)
   })
 })
 

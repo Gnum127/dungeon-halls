@@ -1,6 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { NO_IMAGE_SELECT_VALUE } from './imageSelect'
 import { ObjectPalette } from './ObjectPalette'
 
 type ObjectPaletteProps = Parameters<typeof ObjectPalette>[0]
@@ -9,11 +8,7 @@ function renderPalette(overrides: Partial<ObjectPaletteProps> = {}) {
   const props: ObjectPaletteProps = {
     activeKindId: 'table',
     onSelectKind: vi.fn(),
-    objectRotation: 0,
-    objectScale: { w: 2, h: 1 },
-    onRotate: vi.fn(),
-    onResize: vi.fn(),
-    imageId: undefined,
+    imageId: 'table-wooden',
     onSelectImage: vi.fn(),
     ...overrides,
   }
@@ -21,39 +16,35 @@ function renderPalette(overrides: Partial<ObjectPaletteProps> = {}) {
   return props
 }
 
-describe('ObjectPalette — селект текстуры (этап 28)', () => {
-  it('maps the three imageId states to option values', () => {
-    renderPalette({ imageId: undefined })
-    expect(screen.getByRole('combobox', { name: 'Image' })).toHaveValue('')
-  })
-
-  it('shows the explicit "no texture" state and maps it back to null', () => {
-    const props = renderPalette({ imageId: null })
-    const select = screen.getByRole('combobox', { name: 'Image' })
-    expect(select).toHaveValue(NO_IMAGE_SELECT_VALUE)
-
-    fireEvent.change(select, { target: { value: NO_IMAGE_SELECT_VALUE } })
-    expect(props.onSelectImage).toHaveBeenCalledWith(null)
-  })
-
-  it('selects a concrete image and returns undefined for the default option', () => {
-    const props = renderPalette({ imageId: 'table-wooden' })
+describe('ObjectPalette — варианты отображения (этап 32)', () => {
+  it('lists variants in a select for a multi-variant kind', () => {
+    const props = renderPalette({ activeKindId: 'table', imageId: 'table-wooden' })
     const select = screen.getByRole('combobox', { name: 'Image' })
     expect(select).toHaveValue('table-wooden')
+    expect(screen.getByRole('option', { name: 'Round table' })).toBeInTheDocument()
 
     fireEvent.change(select, { target: { value: 'table-round' } })
     expect(props.onSelectImage).toHaveBeenCalledWith('table-round')
-    fireEvent.change(select, { target: { value: '' } })
-    expect(props.onSelectImage).toHaveBeenLastCalledWith(undefined)
   })
 
-  it('hides the size button for a kind with a single size', () => {
-    renderPalette({ activeKindId: 'ladder', objectScale: { w: 1, h: 1 } })
-    expect(screen.queryByTitle('Size')).toBeNull()
+  it('shows the variant name as text (no select) for a single-variant kind', () => {
+    renderPalette({ activeKindId: 'ladder', imageId: 'ladder-wooden' })
+    expect(screen.queryByRole('combobox', { name: 'Image' })).toBeNull()
+    expect(screen.getByText('Vertical')).toBeInTheDocument()
   })
 
-  it('shows the size button for a kind with multiple sizes', () => {
+  it('does not offer a default or "no texture" option anymore', () => {
     renderPalette({ activeKindId: 'table' })
-    expect(screen.getByTitle('Size')).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Default' })).toBeNull()
+    expect(screen.queryByRole('option', { name: 'No texture' })).toBeNull()
+  })
+
+  it('reports kind selection and renders no size/rotation controls', () => {
+    const props = renderPalette({ activeKindId: 'table' })
+    fireEvent.click(screen.getByRole('button', { name: 'Chair' }))
+    expect(props.onSelectKind).toHaveBeenCalledWith('chair')
+    // Размер (▦) и указание угла убраны из палитры (этап 32).
+    expect(screen.queryByTitle('Size')).toBeNull()
+    expect(screen.queryByText('0°')).toBeNull()
   })
 })

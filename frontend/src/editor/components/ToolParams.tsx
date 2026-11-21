@@ -1,11 +1,10 @@
 import { useTranslation } from 'react-i18next'
-import type { MapObject, ObjectRotation, ObjectScale, TileTypeName } from '../model/types'
+import type { MapObject, ObjectRotation, TileTypeName } from '../model/types'
 import type { Door } from '../model/doors'
 import { DOOR_CATALOG } from '../model/doorCatalog'
 import { OBJECT_KIND_ENTRIES } from '../model/objects'
 import { TILE_COLORS } from '../render/colors'
 import type { EditorTool } from '../tools/editorTool'
-import { NO_IMAGE_SELECT_VALUE, imageIdToSelectValue, selectValueToImageId } from './imageSelect'
 import { TerrainPalette } from './TerrainPalette'
 import styles from './ToolParams.module.css'
 
@@ -29,17 +28,12 @@ export interface ToolParamsProps {
   onVertexCountChange: (count: number) => void
   onAutoWallsChange: (value: boolean) => void
   onDoorImageChange: (imageId: string | null) => void
-  onObjectImageChange: (imageId: string | null | undefined) => void
-  onObjectScaleChange: (scale: ObjectScale) => void
+  onObjectImageChange: (imageId: string) => void
   onObjectRotationChange: (rotation: ObjectRotation) => void
 }
 
-function kindImagePool(kindId: string): readonly string[] {
-  return OBJECT_KIND_ENTRIES.find((entry) => entry.id === kindId)?.imagePool ?? []
-}
-
-function kindScales(kindId: string): readonly ObjectScale[] {
-  return OBJECT_KIND_ENTRIES.find((entry) => entry.id === kindId)?.scales ?? []
+function kindVariants(kindId: string) {
+  return OBJECT_KIND_ENTRIES.find((entry) => entry.id === kindId)?.variants ?? []
 }
 
 /**
@@ -54,9 +48,7 @@ export function ToolParams(props: ToolParamsProps) {
 
   if (tool.type === 'cursor' && (props.selectedObject || props.selectedDoor)) {
     const object = props.selectedObject
-    const pool = object ? kindImagePool(object.kindId) : []
-    const scales = object ? kindScales(object.kindId) : []
-    const currentScale = object ? (object.scale ?? { w: 1, h: 1 }) : null
+    const variants = object ? kindVariants(object.kindId) : []
     return (
       <div className={styles.params} role="group" aria-label={t('editor.toolParams.label')}>
         <span className={styles.fillName}>
@@ -64,55 +56,23 @@ export function ToolParams(props: ToolParamsProps) {
         </span>
         {object && (
           <>
-            {pool.length > 0 && (
+            {variants.length === 1 ? (
+              <span className={styles.fillName}>{t(variants[0].labelKey)}</span>
+            ) : variants.length > 1 ? (
               <label className={styles.field}>
                 <span>{t('editor.toolParams.texture')}</span>
                 <select
-                  value={imageIdToSelectValue(object.imageId)}
-                  onChange={(event) =>
-                    props.onObjectImageChange(selectValueToImageId(event.target.value))
-                  }
+                  value={object.imageId}
+                  onChange={(event) => props.onObjectImageChange(event.target.value)}
                 >
-                  <option value="">{t('editor.objects.imageDefault')}</option>
-                  <option value={NO_IMAGE_SELECT_VALUE}>{t('editor.objects.imageNone')}</option>
-                  {pool.map((imageId) => (
-                    <option key={imageId} value={imageId}>
-                      {imageId}
+                  {variants.map((variant) => (
+                    <option key={variant.imageId} value={variant.imageId}>
+                      {t(variant.labelKey)}
                     </option>
                   ))}
                 </select>
               </label>
-            )}
-            {currentScale &&
-              (scales.length > 0 || currentScale.w !== 1 || currentScale.h !== 1) && (
-                <label className={styles.field}>
-                  <span>{t('editor.toolParams.objectSize')}</span>
-                  <select
-                    value={`${currentScale.w}x${currentScale.h}`}
-                    onChange={(event) => {
-                      const [w, h] = event.target.value.split('x').map(Number)
-                      props.onObjectScaleChange({ w, h })
-                    }}
-                  >
-                    {scales.map((scale) => (
-                      <option key={`${scale.w}x${scale.h}`} value={`${scale.w}x${scale.h}`}>
-                        {scale.w}×{scale.h}
-                      </option>
-                    ))}
-                    {/* Ресайз допускает размер вне списка вида — показываем и его. */}
-                    {!scales.some(
-                      (scale) => scale.w === currentScale.w && scale.h === currentScale.h,
-                    ) && (
-                      <option
-                        key={`${currentScale.w}x${currentScale.h}`}
-                        value={`${currentScale.w}x${currentScale.h}`}
-                      >
-                        {currentScale.w}×{currentScale.h}
-                      </option>
-                    )}
-                  </select>
-                </label>
-              )}
+            ) : null}
             <label className={styles.field}>
               <span>{t('editor.toolParams.objectRotation')}</span>
               <select
@@ -141,8 +101,8 @@ export function ToolParams(props: ToolParamsProps) {
             >
               <option value="">{t('editor.doors.none')}</option>
               {DOOR_CATALOG.map((entry) => (
-                <option key={entry.doorKindId} value={entry.defaultImageId}>
-                  {t(`editor.doors.${entry.labelKey}`)}
+                <option key={entry.imageId} value={entry.imageId}>
+                  {t(entry.labelKey)}
                 </option>
               ))}
             </select>
@@ -223,8 +183,8 @@ export function ToolParams(props: ToolParamsProps) {
           >
             <option value="">{t('editor.doors.none')}</option>
             {DOOR_CATALOG.map((entry) => (
-              <option key={entry.doorKindId} value={entry.defaultImageId}>
-                {t(`editor.doors.${entry.labelKey}`)}
+              <option key={entry.imageId} value={entry.imageId}>
+                {t(entry.labelKey)}
               </option>
             ))}
           </select>

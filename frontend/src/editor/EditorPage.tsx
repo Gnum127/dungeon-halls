@@ -12,7 +12,7 @@ import type { EditorSectionId } from './components/ToolRail'
 import { usePersistentBoolean } from './hooks/usePersistentBoolean'
 import { useEditor } from './hooks/useEditor'
 import { createEmptyMap } from './model/createEmptyMap'
-import { OBJECT_KIND_ENTRIES, cycleScale, imageIdForKind } from './model/objects'
+import { OBJECT_KIND_ENTRIES, defaultImageIdForKind, isVariantOfKind } from './model/objects'
 import type { ObjectKindId } from './model/objects'
 import type { ObjectRotation, ObjectScale, TileTypeName } from './model/types'
 import { loadDoorImageId, saveDoorImageId } from './render/doorTexture'
@@ -45,7 +45,7 @@ export function EditorPage() {
   const [tileType, setTileType] = useState<TileTypeName>('floor')
   const [tool, setTool] = useState<EditorTool>(() => ({ type: 'cursor' }))
   const [doorImageId, setDoorImageId] = useState<string | null>(() => loadDoorImageId())
-  const [objectImageId, setObjectImageId] = useState<string | null | undefined>(undefined)
+  const [objectImageId, setObjectImageId] = useState<string>('')
   const [selected, setSelected] = useState<SelectedEntity>(null)
   const [fileStatus, setFileStatus] = useState<FileActionStatus | null>(null)
   const [polygonVertexCount, setPolygonVertexCount] = useState(6)
@@ -59,9 +59,6 @@ export function EditorPage() {
     false,
   )
   const [autoWalls, toggleAutoWalls] = usePersistentBoolean(AUTO_WALLS_STORAGE_KEY, true)
-
-  const [objectRotation, setObjectRotation] = useState<ObjectRotation>(0)
-  const [objectScale, setObjectScale] = useState<ObjectScale>({ w: 1, h: 1 })
 
   const model = useEditor(store)
   const selectedObject =
@@ -145,46 +142,34 @@ export function EditorPage() {
 
   function selectObjectKind(kindId: ObjectKindId) {
     setSelected(null)
-    const scale = defaultScaleForKind(kindId)
-    setObjectScale(scale)
+    // Вариант отображения: сохраняем текущий, если он принадлежит виду, иначе дефолт.
+    const imageId = isVariantOfKind(objectImageId, kindId)
+      ? objectImageId
+      : (defaultImageIdForKind(kindId) ?? '')
+    setObjectImageId(imageId)
     setTool({
       type: 'object',
       kindId,
-      rotation: objectRotation,
-      scale,
-      // Текстуру чужого вида не переносим (пулы у видов разные).
-      imageId: imageIdForKind(objectImageId, kindId),
+      rotation: 0,
+      scale: defaultScaleForKind(kindId),
+      imageId,
     })
   }
 
-  /** Поворот: выделенный объект в режиме «Курсор» либо настройка будущих размещений. */
+  /** Поворот: только над выделенным объектом в режиме «Курсор» (этап 32). */
   function rotateObject() {
     if (tool.type === 'cursor' && selectedObject) {
       const current = selectedObject.rotation ?? 0
       const next = ((current + 90) % 360) as ObjectRotation
       store.dispatch({ kind: 'setObjectRotation', id: selectedObject.id, rotation: next })
-      return
     }
-    const next: ObjectRotation = ((objectRotation + 90) % 360) as ObjectRotation
-    setObjectRotation(next)
-    if (tool.type === 'object') {
-      setTool({ ...tool, rotation: next })
-    }
-  }
-
-  /** Размер: выделенный объект в режиме «Курсор» либо цикл размеров инструмента. */
-  function resizeObject() {
-    if (tool.type !== 'object') return
-    const next = cycleScale(tool.kindId, objectScale)
-    setObjectScale(next)
-    setTool({ ...tool, scale: next })
   }
 
   /**
-   * Смена изображения: выделенный объект (режим «Курсор») либо настройка
-   * будущих размещений (`tool.imageId`). Глобального override видов больше нет.
+   * Смена варианта отображения: выделенный объект (режим «Курсор») либо
+   * настройка будущих размещений (`tool.imageId`).
    */
-  function changeObjectImage(imageId: string | null | undefined) {
+  function changeObjectImage(imageId: string) {
     // Правка выделенного объекта не трогает дефолт будущих размещений.
     if (tool.type === 'cursor' && selectedObject) {
       store.dispatch({ kind: 'setObjectImage', id: selectedObject.id, imageId })
@@ -222,11 +207,6 @@ export function EditorPage() {
               onAutoWallsChange={toggleAutoWalls}
               onDoorImageChange={changeDoorImage}
               onObjectImageChange={changeObjectImage}
-              onObjectScaleChange={(scale) => {
-                if (selectedObject) {
-                  store.dispatch({ kind: 'setObjectScale', id: selectedObject.id, scale })
-                }
-              }}
               onObjectRotationChange={(rotation) => {
                 if (selectedObject) {
                   store.dispatch({ kind: 'setObjectRotation', id: selectedObject.id, rotation })
@@ -246,11 +226,7 @@ export function EditorPage() {
             <ObjectPalette
               activeKindId={tool.type === 'object' ? tool.kindId : null}
               onSelectKind={selectObjectKind}
-              objectRotation={selectedObject?.rotation ?? objectRotation}
-              objectScale={selectedObject?.scale ?? objectScale}
-              onRotate={rotateObject}
-              onResize={resizeObject}
-              imageId={tool.type === 'object' ? tool.imageId : undefined}
+              imageId={tool.type === 'object' ? (tool.imageId ?? '') : ''}
               onSelectImage={changeObjectImage}
             />
           </SectionPanel>

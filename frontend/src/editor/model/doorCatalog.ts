@@ -1,20 +1,22 @@
 /**
- * Каталог текстур дверей: id вида → ключ i18n → запись в пуле element-images
- * (`defaultImageId` ссылается на `element-images/manifest.json`). Дверь хранит
- * только `imageId`; картинку резолвит спрайтовый атлас при рендере.
+ * Каталог текстур дверей (этап 32): `imageId` — стабильный слаг варианта из
+ * `sprites/objects/` (ключ `objectTextures` манифеста), `labelKey` — ключ i18n
+ * названия. Дверь хранит только `imageId`; картинку резолвит атлас при рендере.
  */
 export interface DoorCatalogEntry {
-  readonly doorKindId: string
+  readonly imageId: string
   readonly labelKey: string
-  readonly defaultImageId: string
 }
 
 export const DOOR_CATALOG: readonly DoorCatalogEntry[] = [
-  { doorKindId: 'door-wooden', labelKey: 'wooden', defaultImageId: 'door-wooden' },
-  { doorKindId: 'door-iron', labelKey: 'iron', defaultImageId: 'door-iron' },
-  { doorKindId: 'door-stone', labelKey: 'stone', defaultImageId: 'door-stone' },
+  { imageId: 'door-wooden', labelKey: 'editor.doors.wooden' },
+  { imageId: 'door-iron', labelKey: 'editor.doors.iron' },
+  { imageId: 'door-stone', labelKey: 'editor.doors.stone' },
 ]
 
+/** Текстура двери по умолчанию (первый вариант каталога). */
+export const DEFAULT_DOOR_IMAGE_ID = DOOR_CATALOG[0].imageId
+
 export function isKnownDoorImage(imageId: string | null): boolean {
-  return imageId !== null && DOOR_CATALOG.some((entry) => entry.defaultImageId === imageId)
+  return imageId !== null && DOOR_CATALOG.some((entry) => entry.imageId === imageId)
 }

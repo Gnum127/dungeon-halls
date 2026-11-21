@@ -50,7 +50,7 @@ export function useObjectTools(options: ObjectToolsOptions): {
       kindId: tool.kindId,
       rotation: tool.rotation,
       scale: tool.scale,
-      ...(tool.imageId !== undefined && { imageId: tool.imageId }),
+      imageId: tool.imageId,
     })
   }
 

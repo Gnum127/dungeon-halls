@@ -1,4 +1,5 @@
-import { isKnownKind, OBJECT_COLORS, OBJECT_KIND_ENTRIES } from '../model/objects'
+import { isKnownKind, OBJECT_COLORS } from '../model/objects'
+import { DEFAULT_DOOR_IMAGE_ID } from '../model/doorCatalog'
 import { regionBounds } from '../model/regions'
 import { gridPoints } from '../model/coverage'
 import { doorLength } from '../model/doors'
@@ -54,33 +55,15 @@ export interface RenderMapOptions {
 export const MAX_TEXTURE_TILES_PER_REGION = 20_000
 
 /**
- * Изображение объекта по приоритету (этап 28):
- * `imageId` экземпляра (`elementImages[imageId]`) → текстурный ассет вида
- * (манифест, `objectTextures[kindId]`) → `defaultImage` вида (element-images) →
- * undefined (= цветной свотч).
- *
- * `imageId === null` — явный выбор «без текстуры»: сразу свотч. Текстурный
- * ассет идёт ВЫШЕ element-image по умолчанию: сгенерированные крупные текстуры
- * объектов — основная графика этапа 24, `defaultImage` — лишь фолбэк.
+ * Изображение объекта (этап 32): `imageId` экземпляра — всегда конкретный слаг
+ * варианта, ключ `objectTextures` манифеста. Нет атласа/записи — undefined
+ * (= цветной свотч в `drawObject`).
  */
 function resolveObjectImage(
   textures: TextureRenderContext | undefined,
   object: MapModel['objects'][number],
 ): HTMLImageElement | undefined {
-  if (!textures || !isKnownKind(object.kindId)) return undefined
-
-  const entry = OBJECT_KIND_ENTRIES.find((e) => e.id === object.kindId)
-  const defaultImage = entry?.defaultImage ? textures.elementImages[entry.defaultImage] : undefined
-
-  if (object.imageId === null) return undefined
-  if (object.imageId !== undefined) {
-    return (
-      textures.elementImages[object.imageId] ??
-      textures.objectTextures[object.kindId] ??
-      defaultImage
-    )
-  }
-  return textures.objectTextures[object.kindId] ?? defaultImage
+  return textures?.objectTextures[object.imageId]
 }
 
 /**
@@ -396,9 +379,9 @@ function drawWall(
 
 /**
  * Дверь — самостоятельный проём: створка всегда закрыта и лежит на отрезке
- * `a`–`b`. Рисуется текстурой экземпляра (`elementImages[imageId]`) или
- * текстурой двери по умолчанию (`objectTextures.door`); без них — жирная
- * заливка по проёму.
+ * `a`–`b`. Рисуется текстурой варианта (`objectTextures[imageId]`, этап 32);
+ * при отсутствии imageId/записи — текстурой двери по умолчанию, иначе жирной
+ * заливкой по проёму.
  */
 function drawDoor(
   ctx: CanvasRenderingContext2D,
@@ -415,9 +398,8 @@ function drawDoor(
   ctx.translate(door.a.x * cellSize - offsetX, door.a.y * cellSize - offsetY)
   ctx.rotate(angle)
 
-  const image =
-    (door.imageId ? textures?.elementImages[door.imageId] : undefined) ??
-    textures?.objectTextures.door
+  const imageId = door.imageId ?? DEFAULT_DOOR_IMAGE_ID
+  const image = textures?.objectTextures[imageId]
   ctx.fillStyle = DOOR_FILL_COLOR
   if (image) {
     ctx.drawImage(image, 0, -thickness / 2, length, thickness)

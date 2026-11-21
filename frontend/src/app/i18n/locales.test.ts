@@ -28,8 +28,9 @@ describe('i18n locales', () => {
     const ruDoors = (ru.editor as { doors: Record<string, string> }).doors
     expect(enDoors.none).toBeTruthy()
     for (const entry of DOOR_CATALOG) {
-      expect(enDoors[entry.labelKey]).toBeTruthy()
-      expect(ruDoors[entry.labelKey]).toBeTruthy()
+      const leaf = entry.labelKey.split('.').pop() as string
+      expect(enDoors[leaf]).toBeTruthy()
+      expect(ruDoors[leaf]).toBeTruthy()
     }
   })
 })

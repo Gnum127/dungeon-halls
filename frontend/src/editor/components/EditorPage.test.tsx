@@ -76,17 +76,13 @@ describe('EditorPage', () => {
     fireEvent.change(tableSelect, { target: { value: 'table-round' } })
     expect(tableSelect).toHaveValue('table-round')
 
-    // Другой вид: текстуру стола не переносим — селект на «По умолчанию».
+    // Другой вид: вариант стола не переносим — берём дефолтный вариант дерева.
     fireEvent.click(screen.getByRole('button', { name: /^Tree/ }))
-    const treeSelect = screen.getByRole('combobox', { name: 'Image' })
-    const selectedOption = (within(treeSelect).getAllByRole('option') as HTMLOptionElement[]).find(
-      (option) => option.selected,
-    )
-    expect(selectedOption?.value).toBe('')
+    expect(screen.getByRole('combobox', { name: 'Image' })).toHaveValue('tree-green')
 
-    // Возврат к столу помнит выбранную ранее текстуру.
+    // Возврат к столу — дефолтный вариант стола (выбор не переносится между видами).
     fireEvent.click(screen.getByRole('button', { name: /^Table/ }))
-    expect(screen.getByRole('combobox', { name: 'Image' })).toHaveValue('table-round')
+    expect(screen.getByRole('combobox', { name: 'Image' })).toHaveValue('table-wooden')
   })
 
   it('switches to the stairs tool from the bottom bar', async () => {

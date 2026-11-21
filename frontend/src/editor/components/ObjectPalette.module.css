@@ -74,53 +74,18 @@
   flex: 1;
 }
 
-.scaleBadge {
-  font-size: 0.65rem;
-  padding: 0.1rem 0.3rem;
-  border-radius: 3px;
-  background: var(--border);
-  color: var(--text);
-  opacity: 0.7;
-  flex: 0 0 auto;
-}
-
-.rotationBar {
+.variantBar {
   display: flex;
   align-items: center;
   gap: 0.4rem;
   padding: 0.25rem 0.5rem;
   border: 1px solid var(--border);
   border-radius: 4px;
-  background: transparent;
 }
 
-.rotationLabel {
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
+.variantLabel {
+  font-size: 0.8rem;
   color: var(--text);
-  min-width: 2.5rem;
-}
-
-.rotateButton,
-.sizeButton {
-  padding: 0.15rem 0.4rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--text);
-  cursor: pointer;
-  font-size: 1rem;
-  line-height: 1;
-}
-
-.rotateButton:hover,
-.sizeButton:hover {
-  background: var(--border);
-}
-
-.rotateButton:focus-visible,
-.sizeButton:focus-visible {
-  outline: 2px solid var(--accent);
 }
 
 .imagePick {
@@ -130,5 +95,5 @@
   background: var(--surface);
   color: var(--text);
   font-size: 0.7rem;
-  max-width: 9rem;
+  max-width: 100%;
 }

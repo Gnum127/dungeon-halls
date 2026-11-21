@@ -41,7 +41,6 @@
       "stairsHint": "Three clicks: start → base → far edge"
     },
     "doors": {
-      "none": "No texture (line)",
       "wooden": "Wooden",
       "iron": "Iron",
       "stone": "Stone"

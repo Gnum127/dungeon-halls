@@ -1,5 +1,8 @@
 import { objectFootprint } from './objects'
 import type { MapObject, ObjectScale } from './types'
+import type { Door } from './doors'
+import { doorHitRadius } from './doors'
+import { pointToSegmentDistance } from '@/shared/point'
 import type { Point } from '@/shared/point'
 
 /**
@@ -132,4 +135,22 @@ export function resizedFootprint(
 function clampToGrid(value: number, size: number | undefined): number {
   if (size === undefined) return value
   return Math.min(Math.max(value, 0), Math.max(0, size - 1))
+}
+
+/** Конец двери (`a`/`b`) или её тело — цель перетаскивания (этап 33). */
+export type DoorHandle = 'a' | 'b' | 'body'
+
+/**
+ * Что тянет пользователь у двери: конец `a`, конец `b` или тело целиком.
+ * Концы ловятся в пределах радиуса хендла (как угловые хендлы объекта), тело —
+ * в пределах радиуса попадания по двери (`doorHitRadius`). Чуть в стороне от
+ * каждого конца — тело (перемещение всей двери). null — мимо двери.
+ */
+export function doorHandleAt(door: Door, world: Point, cellSize: number): DoorHandle | null {
+  const reach = Math.max(HANDLE_HIT_PX, cellSize * 0.25) / cellSize
+  if (Math.abs(world.x - door.a.x) <= reach && Math.abs(world.y - door.a.y) <= reach) return 'a'
+  if (Math.abs(world.x - door.b.x) <= reach && Math.abs(world.y - door.b.y) <= reach) return 'b'
+  const bodyReach = Math.max(reach, doorHitRadius(cellSize))
+  if (pointToSegmentDistance(world, door.a, door.b) <= bodyReach) return 'body'
+  return null
 }

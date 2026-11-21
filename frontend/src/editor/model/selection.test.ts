@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { footprintRect, resizeHandleAt, resizeHandlePoints, resizedFootprint } from './selection'
+import {
+  footprintRect,
+  doorHandleAt,
+  resizeHandleAt,
+  resizeHandlePoints,
+  resizedFootprint,
+} from './selection'
 import type { MapObject } from './types'
 
 const object: MapObject = {
@@ -148,5 +154,16 @@ describe('resizedFootprint', () => {
       y: 0,
       scale: { w: 3, h: 5 },
     })
+  })
+})
+
+describe('doorHandleAt', () => {
+  const door = { id: 'd1', a: { x: 1, y: 1 }, b: { x: 3, y: 1 }, imageId: 'door-wooden' }
+
+  it('detects the a/b endpoints, the body and a miss', () => {
+    expect(doorHandleAt(door, { x: 1, y: 1 }, 32)).toBe('a')
+    expect(doorHandleAt(door, { x: 3, y: 1 }, 32)).toBe('b')
+    expect(doorHandleAt(door, { x: 2, y: 1.1 }, 32)).toBe('body')
+    expect(doorHandleAt(door, { x: 2, y: 3 }, 32)).toBeNull()
   })
 })

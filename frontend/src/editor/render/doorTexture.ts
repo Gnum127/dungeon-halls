@@ -1,27 +1,25 @@
-import { isKnownDoorImage } from '../model/doorCatalog'
+import { DEFAULT_DOOR_IMAGE_ID, isKnownDoorImage } from '../model/doorCatalog'
 
 /**
  * Персист выбранной текстуры двери (настройка инструмента, не данные карты).
  * Ключ хранения: dungeon-halls.editor.doorImageId. Хранится только известный
- * imageId каталога; отсутствие записи = текстура по умолчанию (null = линия).
+ * imageId каталога; отсутствие/невалидность записи = дефолтная дверь (этап 33:
+ * состояния «без текстуры» больше нет).
  */
 export const DOOR_IMAGE_STORAGE_KEY = 'dungeon-halls.editor.doorImageId'
 
-export function loadDoorImageId(storage: Storage | null = safeStorage()): string | null {
+export function loadDoorImageId(storage: Storage | null = safeStorage()): string {
   try {
     const stored = storage?.getItem(DOOR_IMAGE_STORAGE_KEY)
-    return typeof stored === 'string' && isKnownDoorImage(stored) ? stored : null
+    return typeof stored === 'string' && isKnownDoorImage(stored) ? stored : DEFAULT_DOOR_IMAGE_ID
   } catch {
-    return null
+    return DEFAULT_DOOR_IMAGE_ID
   }
 }
 
-export function saveDoorImageId(
-  imageId: string | null,
-  storage: Storage | null = safeStorage(),
-): void {
+export function saveDoorImageId(imageId: string, storage: Storage | null = safeStorage()): void {
   try {
-    if (imageId && isKnownDoorImage(imageId)) {
+    if (isKnownDoorImage(imageId)) {
       storage?.setItem(DOOR_IMAGE_STORAGE_KEY, imageId)
     } else {
       storage?.removeItem(DOOR_IMAGE_STORAGE_KEY)

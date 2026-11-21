@@ -1,11 +1,10 @@
 import { isKnownKind, OBJECT_COLORS } from '../model/objects'
-import { doorLength } from '../model/doors'
+import { doorLength, DOOR_THICKNESS_FRACTION } from '../model/doors'
 import { gridPoints } from '../model/coverage'
 import type { MapModel } from '../model/types'
 import {
   CANVAS_BACKGROUND_COLOR,
   DOOR_FILL_COLOR,
-  DOOR_THICKNESS_FRACTION,
   EMPTY_GRID_POINT_COLOR,
   EMPTY_GRID_POINT_RADIUS_SCALE,
   FALLBACK_OBJECT_COLOR,

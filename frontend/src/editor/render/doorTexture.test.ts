@@ -17,23 +17,22 @@ describe('doorTexture persist', () => {
     expect(loadDoorImageId(storage)).toBe('door-iron')
   })
 
-  it('treats an unknown stored value as default (null)', () => {
+  it('treats an unknown stored value as the default door', () => {
     const storage = fakeStorage({ [DOOR_IMAGE_STORAGE_KEY]: 'bogus' })
-    expect(loadDoorImageId(storage)).toBeNull()
+    expect(loadDoorImageId(storage)).toBe('door-wooden')
   })
 
-  it('removes the key when set to null', () => {
+  it('does not persist an unknown image id and drops a previously stored one', () => {
     const storage = fakeStorage()
     saveDoorImageId('door-stone', storage)
-    saveDoorImageId(null, storage)
-    expect(loadDoorImageId(storage)).toBeNull()
-  })
-
-  it('does not persist an unknown image id', () => {
-    const storage = fakeStorage()
+    expect(storage.getItem(DOOR_IMAGE_STORAGE_KEY)).toBe('door-stone')
     saveDoorImageId('bogus', storage)
     expect(storage.getItem(DOOR_IMAGE_STORAGE_KEY)).toBeNull()
-    expect(loadDoorImageId(storage)).toBeNull()
+    expect(loadDoorImageId(storage)).toBe('door-wooden')
+
+    const fresh = fakeStorage()
+    saveDoorImageId('bogus', fresh)
+    expect(fresh.getItem(DOOR_IMAGE_STORAGE_KEY)).toBeNull()
   })
 
   it('swallows storage errors (private mode / quota)', () => {
@@ -48,7 +47,7 @@ describe('doorTexture persist', () => {
         throw new Error('nope')
       },
     } as unknown as Storage
-    expect(loadDoorImageId(throwing)).toBeNull()
+    expect(loadDoorImageId(throwing)).toBe('door-wooden')
     expect(() => saveDoorImageId('door-iron', throwing)).not.toThrow()
   })
 })

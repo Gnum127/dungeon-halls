@@ -91,7 +91,7 @@ public/sprites/
    `objectTextures[imageId]`.
 2. Нет записи/атласа → цветной свотч (`OBJECT_COLORS`).
 
-Двери: `Door.imageId` (или дефолтный `door-wooden` при `null`) →
+Двери: `Door.imageId` (обязательный слаг каталога, этап 33) →
 `objectTextures[imageId]`; если записи нет — жирная заливка по проёму. Свет —
 векторный.
 

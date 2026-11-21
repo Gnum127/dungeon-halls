@@ -48,7 +48,7 @@ export function nearestSnapPoint(points: readonly Point[], target: Point): Point
 /**
  * Привязка мировой точки к характеристическим точкам её клетки: при покрытии —
  * ближайший узел 0.5×0.5 (9), без покрытия — ближайший угол клетки (4). Единый
- * снап для стен/дверей/лестниц.
+ * снап для стен и лестниц (двери с этапа 33 — `snapToHalfGrid`).
  */
 export function snapToCellCharacteristics(model: MapModel, point: Point): Point {
   const cell = { x: Math.floor(point.x), y: Math.floor(point.y) }

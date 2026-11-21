@@ -12,7 +12,7 @@ function renderParams(overrides: Partial<ToolParamsProps> = {}) {
     tileType: 'floor' as TileTypeName,
     vertexCount: 6,
     autoWalls: true,
-    doorImageId: null,
+    doorImageId: 'door-wooden',
     onSelectTile: vi.fn(),
     onToggleEraser: vi.fn(),
     onVertexCountChange: vi.fn(),
@@ -69,23 +69,23 @@ describe('ToolParams — фигуры', () => {
 })
 
 describe('ToolParams — дверь', () => {
-  const doorTool: EditorTool = { type: 'door', imageId: null }
+  const doorTool: EditorTool = { type: 'door', imageId: 'door-wooden' }
 
-  it('maps the texture choice (default → null)', () => {
+  it('offers the three door variants with no "no texture" option', () => {
     const props = renderParams({ tool: doorTool })
 
     const select = screen.getByRole('combobox', { name: 'Door texture' })
-    // Bound to the persisted choice and built from the catalog.
-    expect(select).toHaveValue('')
+    expect(select).toHaveValue('door-wooden')
+    expect(screen.getAllByRole('option')).toHaveLength(3)
     expect(screen.getByRole('option', { name: 'Wooden' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Iron' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Stone' })).toBeInTheDocument()
+    // «Без текстуры» больше нет (этап 33).
+    expect(screen.queryByRole('option', { name: /No texture/ })).toBeNull()
 
-    fireEvent.change(select, { target: { value: '' } })
-    expect(props.onDoorImageChange).toHaveBeenCalledWith(null)
-
-    const imageId = DOOR_CATALOG[0].imageId
+    const imageId = DOOR_CATALOG[2].imageId
     fireEvent.change(select, { target: { value: imageId } })
-    expect(props.onDoorImageChange).toHaveBeenLastCalledWith(imageId)
+    expect(props.onDoorImageChange).toHaveBeenCalledWith(imageId)
   })
 
   it('binds the texture dropdown to the persisted door image', () => {

@@ -59,7 +59,7 @@ describe('drawDoorSelection', () => {
     const { ctx, calls } = makeFakeCtx()
     drawDoorSelection(
       ctx,
-      { id: 'd1', a: { x: 1, y: 1 }, b: { x: 3, y: 1 }, imageId: null },
+      { id: 'd1', a: { x: 1, y: 1 }, b: { x: 3, y: 1 }, imageId: 'door-wooden' },
       viewport,
     )
 

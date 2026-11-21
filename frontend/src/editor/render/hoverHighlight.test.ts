@@ -36,7 +36,7 @@ describe('drawHoverHighlight', () => {
     const { ctx, calls } = makeFakeCtx()
     drawHoverHighlight(
       ctx,
-      type === 'door' ? { type: 'door', imageId: null } : { type },
+      type === 'door' ? { type: 'door', imageId: 'door-wooden' } : { type },
       { x: 1, y: 2 },
       { x: 1.25, y: 2.75 },
       viewport,
@@ -77,7 +77,7 @@ describe('drawHoverOverlay', () => {
     drawHoverOverlay(
       ctx,
       model,
-      { type: 'door', imageId: null },
+      { type: 'door', imageId: 'door-wooden' },
       { x: 1, y: 1 },
       { x: 1.2, y: 1.8 },
       viewport,

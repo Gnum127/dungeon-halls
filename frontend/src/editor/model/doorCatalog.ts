@@ -17,6 +17,6 @@ export const DOOR_CATALOG: readonly DoorCatalogEntry[] = [
 /** Текстура двери по умолчанию (первый вариант каталога). */
 export const DEFAULT_DOOR_IMAGE_ID = DOOR_CATALOG[0].imageId
 
-export function isKnownDoorImage(imageId: string | null): boolean {
-  return imageId !== null && DOOR_CATALOG.some((entry) => entry.imageId === imageId)
+export function isKnownDoorImage(imageId: string): boolean {
+  return DOOR_CATALOG.some((entry) => entry.imageId === imageId)
 }

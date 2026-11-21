@@ -133,7 +133,10 @@ describe('renderMap', () => {
     const { ctx, calls } = makeFakeCtx()
     renderMap(
       ctx,
-      baseModel({ stairs, objects: [{ id: 1, kindId: 'torch', x: 1, y: 1, imageId: 'torch-wall' }] }),
+      baseModel({
+        stairs,
+        objects: [{ id: 1, kindId: 'torch', x: 1, y: 1, imageId: 'torch-wall' }],
+      }),
       viewport,
     )
 
@@ -224,7 +227,7 @@ describe('renderMap', () => {
       ],
       { id: 'w1' },
     )
-    const door = { id: 'd1', a: { x: 1.5, y: 0 }, b: { x: 2.5, y: 0 }, imageId: null }
+    const door = { id: 'd1', a: { x: 1.5, y: 0 }, b: { x: 2.5, y: 0 }, imageId: 'door-wooden' }
     const { ctx, calls } = makeFakeCtx()
     renderMap(ctx, baseModel({ walls: [wall], doors: [door] }), viewport)
 
@@ -281,7 +284,7 @@ describe('renderMap', () => {
   })
 
   it('draws a door as a filled rectangle along its opening', () => {
-    const door = { id: 'd1', a: { x: 1, y: 0 }, b: { x: 2, y: 0 }, imageId: null }
+    const door = { id: 'd1', a: { x: 1, y: 0 }, b: { x: 2, y: 0 }, imageId: 'door-wooden' }
     const { ctx, calls } = makeFakeCtx()
     renderMap(ctx, baseModel({ doors: [door] }), viewport)
 
@@ -334,19 +337,24 @@ describe('renderMap', () => {
     expect(calls.some((c) => c.op === 'fillRect' && c.fillStyle === DOOR_FILL_COLOR)).toBe(false)
   })
 
-  it('uses the default door texture when imageId is null', () => {
-    const door = { id: 'd1', a: { x: 1, y: 0 }, b: { x: 2, y: 0 }, imageId: null }
-    const image = {} as HTMLImageElement
-    const textures = { tileTextures: {}, objectTextures: { 'door-wooden': image } }
+  it('resolves the door texture by its own variant imageId', () => {
+    const door = { id: 'd1', a: { x: 1, y: 0 }, b: { x: 2, y: 0 }, imageId: 'door-stone' }
+    const stone = {} as HTMLImageElement
+    const wooden = {} as HTMLImageElement
+    const textures = {
+      tileTextures: {},
+      objectTextures: { 'door-wooden': wooden, 'door-stone': stone },
+    }
     const { ctx, calls } = makeFakeCtx()
     renderMap(ctx, baseModel({ doors: [door] }), viewport, textures)
 
-    expect(calls.some((c) => c.op === 'drawImage' && c.args[0] === image)).toBe(true)
-    expect(calls.some((c) => c.op === 'fillRect' && c.fillStyle === DOOR_FILL_COLOR)).toBe(false)
+    const drawn = calls.filter((c) => c.op === 'drawImage').map((c) => c.args[0])
+    expect(drawn).toContain(stone)
+    expect(drawn).not.toContain(wooden)
   })
 
   it('rotates the door strip along the a–b segment', () => {
-    const door = { id: 'd1', a: { x: 1, y: 1 }, b: { x: 1, y: 2 }, imageId: null }
+    const door = { id: 'd1', a: { x: 1, y: 1 }, b: { x: 1, y: 2 }, imageId: 'door-wooden' }
     const { ctx, raw, calls } = makeFakeCtx()
     renderMap(ctx, baseModel({ doors: [door] }), viewport)
 
@@ -357,7 +365,7 @@ describe('renderMap', () => {
   })
 
   it('anchors the door translation at the segment start', () => {
-    const door = { id: 'd1', a: { x: 2, y: 3 }, b: { x: 3, y: 3 }, imageId: null }
+    const door = { id: 'd1', a: { x: 2, y: 3 }, b: { x: 3, y: 3 }, imageId: 'door-wooden' }
     const { ctx, calls } = makeFakeCtx()
     renderMap(ctx, baseModel({ doors: [door] }), viewport)
 
@@ -474,9 +482,7 @@ describe('renderMap', () => {
     renderMap(
       ctx,
       baseModel({
-        objects: [
-          { id: 1, kindId: 'table', x: 1, y: 1, rotation: 90, imageId: 'table-wooden' },
-        ],
+        objects: [{ id: 1, kindId: 'table', x: 1, y: 1, rotation: 90, imageId: 'table-wooden' }],
       }),
       viewport,
       textures,

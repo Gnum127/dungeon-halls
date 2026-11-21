@@ -39,7 +39,7 @@ export function drawObjectSelection(
   ctx.restore()
 }
 
-/** Подсветка выделенной двери: рамка-полоса по отрезку `a`–`b`. */
+/** Подсветка выделенной двери: полоса по отрезку `a`–`b` + хендлы на концах. */
 export function drawDoorSelection(
   ctx: CanvasRenderingContext2D,
   door: MapModel['doors'][number],
@@ -53,5 +53,16 @@ export function drawDoorSelection(
   ctx.moveTo(door.a.x * cellSize - offsetX, door.a.y * cellSize - offsetY)
   ctx.lineTo(door.b.x * cellSize - offsetX, door.b.y * cellSize - offsetY)
   ctx.stroke()
+
+  const handle = Math.max(5, cellSize * 0.16)
+  ctx.fillStyle = HIGHLIGHT_COLOR
+  for (const point of [door.a, door.b]) {
+    ctx.fillRect(
+      point.x * cellSize - offsetX - handle / 2,
+      point.y * cellSize - offsetY - handle / 2,
+      handle,
+      handle,
+    )
+  }
   ctx.restore()
 }

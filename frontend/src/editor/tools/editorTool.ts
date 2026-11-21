@@ -26,6 +26,6 @@ export type EditorTool =
       readonly vertices: number
     }
   | { readonly type: 'wall' }
-  | { readonly type: 'door'; readonly imageId: string | null }
+  | { readonly type: 'door'; readonly imageId: string }
   | { readonly type: 'stairs' }
   | { readonly type: 'light' }

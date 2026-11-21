@@ -40,6 +40,11 @@ describe('drawObjectSelection', () => {
     ]) {
       expect(centers.some((c) => Math.abs(c.x - cx) < 1e-6 && Math.abs(c.y - cy) < 1e-6)).toBe(true)
     }
+
+    // Хендл поворота — кружок над центром верхней грани (этап 35.3).
+    const rotation = calls.find((c) => c.op === 'arc')
+    expect(rotation?.args[0]).toBeCloseTo(2 * 32)
+    expect(rotation?.args[1]).toBeCloseTo((2 - 20 / 32) * 32)
   })
 
   it('uses a 1×1 footprint when scale is absent', () => {

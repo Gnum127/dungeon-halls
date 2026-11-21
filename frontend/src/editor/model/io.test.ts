@@ -372,10 +372,18 @@ describe('deserializeMap rejects malformed sections', () => {
   })
 
   it('rejects an object with bad rotation, scale or duplicate id', () => {
+    // Свободный угол допустим (этап 35.3): 45° грузится без ошибки.
+    const rotated = deserializeMap(
+      JSON.stringify(
+        withRaw((raw) => ((raw.objects as Record<string, unknown>[])[0].rotation = 45)),
+      ),
+    )
+    expect(rotated.objects[0].rotation).toBe(45)
+    // Не-число (JSON null) — невалидно.
     expect(() =>
       deserializeMap(
         JSON.stringify(
-          withRaw((raw) => ((raw.objects as Record<string, unknown>[])[0].rotation = 45)),
+          withRaw((raw) => ((raw.objects as Record<string, unknown>[])[0].rotation = null)),
         ),
       ),
     ).toThrow(/rotation/)

@@ -86,7 +86,9 @@
 - [ ] `MapObject.imageId` (этапы 28/32): конкретный вариант вида (обязательный
       слаг из `variants`, без `null`/`undefined`); команды `setObjectImage`/
       `setObjectScale`/`setObjectRotation`/`setObjectBounds`/`setDoorImage`;
-      коллизии не проверяются (place/move/IO)
+      коллизии не проверяются (place/move/IO). Этап 35: `scale` — float > 0
+      (минимум `MIN_OBJECT_SCALE` 0.25 задаёт ресайз), `rotation` — произвольный
+      угол (конечное число); плавный ресайз/свободный поворот в «Курсоре»
 - [ ] `addRegionWithWalls`: ОДНА запись истории, undo возвращает и регион, и стены
 - [ ] IO v6: только v6, чужая версия → MapLoadError; roundtrip детерминирован
 - [ ] Авто-стены: один `WallSegment` на замкнутый контур; вложенные контуры —

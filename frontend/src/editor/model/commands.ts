@@ -208,13 +208,13 @@ function assertValidObject(object: MapObject): void {
   if (!isKnownKind(object.kindId)) {
     throw new RangeError(`Unknown object kind: ${object.kindId}`)
   }
-  if (object.rotation !== undefined && ![0, 90, 180, 270].includes(object.rotation)) {
+  if (object.rotation !== undefined && !Number.isFinite(object.rotation)) {
     throw new RangeError(`Invalid object rotation: ${String(object.rotation)}`)
   }
   if (object.scale !== undefined) {
     const { w, h } = object.scale
-    if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1) {
-      throw new RangeError('Object scale must be integers >= 1')
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
+      throw new RangeError('Object scale must be finite numbers > 0')
     }
   }
   if (
@@ -494,11 +494,11 @@ function updateObject(
   const next: MapObject = { ...object, ...patch }
   if (next.scale !== undefined) {
     const { w, h } = next.scale
-    if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1) {
-      throw new RangeError('Object scale must be integers >= 1')
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
+      throw new RangeError('Object scale must be finite numbers > 0')
     }
   }
-  if (next.rotation !== undefined && ![0, 90, 180, 270].includes(next.rotation)) {
+  if (next.rotation !== undefined && !Number.isFinite(next.rotation)) {
     throw new RangeError(`Invalid object rotation: ${String(next.rotation)}`)
   }
   if (next.imageId !== undefined && !isVariantOfKind(next.imageId, next.kindId)) {

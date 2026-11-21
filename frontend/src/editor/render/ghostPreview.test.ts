@@ -9,7 +9,6 @@ const viewport: Viewport = { width: 320, height: 240, cellSize: 32, offsetX: 0, 
 const TOOL: Extract<EditorTool, { type: 'object' }> = {
   type: 'object',
   kindId: 'torch',
-  rotation: 0,
   scale: { w: 2, h: 1 },
   imageId: 'torch-wall',
 }
@@ -25,14 +24,6 @@ describe('drawGhostPreview', () => {
     expect(translate?.args).toEqual([1.5 * 32 + 32, 2 * 32 + 16])
     const rect = calls.find((c) => c.op === 'fillRect')
     expect(rect?.args).toEqual([-32, -16, 64, 32])
-  })
-
-  it('rotates the ghost around its center for a rotated tool', () => {
-    const { ctx, raw } = makeFakeCtx()
-
-    drawGhostPreview(ctx, { x: 1.5, y: 2 }, viewport, { ...TOOL, rotation: 90 })
-
-    expect(raw.lastRotate).toBeCloseTo(Math.PI / 2)
   })
 
   it('restores the previous globalAlpha after drawing', () => {

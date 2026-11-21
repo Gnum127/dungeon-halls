@@ -7,7 +7,13 @@ import { findObjectById } from '../model/objects'
 import { doorHitRadius, findDoorById } from '../model/doors'
 import { stairsControlPoints } from '../model/stairs'
 import type { StairsControlPoints } from '../model/stairs'
-import { doorHandleAt, resizeHandleAt, resizedFootprint, stairsHandleAt } from '../model/selection'
+import {
+  doorHandleAt,
+  resizeHandleAt,
+  resizedFootprint,
+  rotationHandleAt,
+  stairsHandleAt,
+} from '../model/selection'
 import type {
   DoorHandle,
   ObjectBounds,
@@ -56,6 +62,16 @@ interface ResizeState {
   bounds: ObjectBounds
 }
 
+interface RotateState {
+  readonly mode: 'rotate'
+  pointerId: number
+  objectId: number
+  centerX: number
+  centerY: number
+  startRotation: number
+  angle: number
+}
+
 interface DoorDragState {
   readonly mode: 'door'
   pointerId: number
@@ -80,7 +96,13 @@ interface StairsDragState {
   nextPolygon: readonly Point[]
 }
 
-type DragState = MoveState | ResizeState | DoorDragState | StairsDragState
+type DragState = MoveState | ResizeState | RotateState | DoorDragState | StairsDragState
+
+/** Превью перемещения объекта (этап 35.1) — картинка следует за курсором. */
+export interface MoveDragPreview {
+  readonly x: number
+  readonly y: number
+}
 
 /** Превью перетаскивания двери (живое, до отпускания кнопки). */
 export interface DoorDragPreview {
@@ -101,10 +123,11 @@ const LEFT_BUTTON = 0
  * Инструмент «Курсор» (этап 28): клик выделяет объект/дверь/лестницу (мимо —
  * снимает выделение), перетаскивание перемещает объект в float-координатах
  * (одно перетаскивание = одна команда), Shift снапит к полуклетке; за угловой
- * хендл выделенного объекта — ресайз с живым превью (`setObjectBounds` на
- * отпускании); дверь тянется за концы `a`/`b` или тело (`setDoorPoints`,
- * этап 33); лестница — за три управляющие точки (`setStairsPolygon`, этап 34);
- * Delete/Backspace удаляет выделенное (объект/дверь/лестницу).
+ * хендл выделенного объекта — плавный float-ресайз с живым превью
+ * (`setObjectBounds`); за хендл над объектом — свободный поворот вокруг центра
+ * (`setObjectRotation`, этап 35.3); дверь тянется за концы `a`/`b` или тело
+ * (`setDoorPoints`, этап 33); лестница — за три управляющие точки
+ * (`setStairsPolygon`, этап 34); Delete/Backspace удаляет выделенное.
  */
 export function useCursorTool(options: CursorToolOptions): {
   handlers: {
@@ -113,8 +136,12 @@ export function useCursorTool(options: CursorToolOptions): {
     onPointerUp: (event: ReactPointerEvent<HTMLCanvasElement>) => void
     onPointerCancel: () => void
   }
-  /** Превью ресайза: рамка рисуется по этим bounds до отпускания кнопки. */
+  /** Превью ресайза: рамка/картинка рисуются по этим bounds до отпускания. */
   resizePreview: ObjectBounds | null
+  /** Превью перемещения объекта: картинка идёт за курсором (этап 35.1). */
+  movePreview: MoveDragPreview | null
+  /** Превью поворота объекта в градусах (этап 35.3). */
+  rotatePreview: number | null
   /** Превью перетаскивания двери: рисуется по этим точкам до отпускания. */
   doorPreview: DoorDragPreview | null
   /** Превью перетаскивания точки лестницы: контур/хендлы по этим вершинам. */
@@ -123,6 +150,8 @@ export function useCursorTool(options: CursorToolOptions): {
   const { canvasRef, viewportRef, store, model, active, selected, onSelect } = options
   const dragRef = useRef<DragState | null>(null)
   const [resizePreview, setResizePreview] = useState<ObjectBounds | null>(null)
+  const [movePreview, setMovePreview] = useState<MoveDragPreview | null>(null)
+  const [rotatePreview, setRotatePreview] = useState<number | null>(null)
   const [doorPreview, setDoorPreview] = useState<DoorDragPreview | null>(null)
   const [stairsPreview, setStairsPreview] = useState<StairsDragPreview | null>(null)
 
@@ -148,13 +177,34 @@ export function useCursorTool(options: CursorToolOptions): {
 
     // Чистим возможные превью, оставшиеся от прошлого инструмента.
     if (resizePreview !== null) setResizePreview(null)
+    if (movePreview !== null) setMovePreview(null)
+    if (rotatePreview !== null) setRotatePreview(null)
     if (doorPreview !== null) setDoorPreview(null)
     if (stairsPreview !== null) setStairsPreview(null)
 
     const cellSize = viewportRef.current?.cellSize ?? 0
 
-    // Ресайз выделенного объекта — приоритетнее перемещения и выбора.
+    // Хендлы выделенного объекта (поворот, затем углы ресайза) — приоритетнее
+    // перемещения и выбора.
     if (selectedObject && cellSize > 0) {
+      if (rotationHandleAt(selectedObject, world, cellSize)) {
+        event.preventDefault()
+        capturePointer(event)
+        const scaleW = selectedObject.scale?.w ?? 1
+        const scaleH = selectedObject.scale?.h ?? 1
+        const startRotation = selectedObject.rotation ?? 0
+        dragRef.current = {
+          mode: 'rotate',
+          pointerId: event.pointerId,
+          objectId: selectedObject.id,
+          centerX: selectedObject.x + scaleW / 2,
+          centerY: selectedObject.y + scaleH / 2,
+          startRotation,
+          angle: startRotation,
+        }
+        setRotatePreview(startRotation)
+        return
+      }
       const handle = resizeHandleAt(selectedObject, world, cellSize)
       if (handle) {
         event.preventDefault()
@@ -263,8 +313,15 @@ export function useCursorTool(options: CursorToolOptions): {
     if (drag.mode === 'resize') {
       const object = findObjectById(model.objects, drag.objectId)
       if (!object) return
-      drag.bounds = resizedFootprint(object, drag.handle, world, model.grid)
+      drag.bounds = resizedFootprint(object, drag.handle, world)
       setResizePreview(drag.bounds)
+      return
+    }
+
+    if (drag.mode === 'rotate') {
+      const degrees = (Math.atan2(world.y - drag.centerY, world.x - drag.centerX) * 180) / Math.PI
+      drag.angle = ((degrees % 360) + 360) % 360
+      setRotatePreview(drag.angle)
       return
     }
 
@@ -322,6 +379,7 @@ export function useCursorTool(options: CursorToolOptions): {
     }
     drag.nextX = Math.max(0, nextX)
     drag.nextY = Math.max(0, nextY)
+    setMovePreview({ x: drag.nextX, y: drag.nextY })
   }
 
   function onPointerUp(event: ReactPointerEvent<HTMLCanvasElement>) {
@@ -333,6 +391,8 @@ export function useCursorTool(options: CursorToolOptions): {
     // Жест сорван — изменение не применяется.
     dragRef.current = null
     setResizePreview(null)
+    setMovePreview(null)
+    setRotatePreview(null)
     setDoorPreview(null)
     setStairsPreview(null)
   }
@@ -341,6 +401,8 @@ export function useCursorTool(options: CursorToolOptions): {
     const drag = dragRef.current
     dragRef.current = null
     setResizePreview(null)
+    setMovePreview(null)
+    setRotatePreview(null)
     setDoorPreview(null)
     setStairsPreview(null)
     if (!drag) return
@@ -388,6 +450,12 @@ export function useCursorTool(options: CursorToolOptions): {
       return
     }
 
+    if (drag.mode === 'rotate') {
+      if (drag.angle === drag.startRotation) return
+      store.dispatch({ kind: 'setObjectRotation', id: drag.objectId, rotation: drag.angle })
+      return
+    }
+
     if (drag.nextX === drag.objectStartX && drag.nextY === drag.objectStartY) return
     // Origin должен оставаться в границах карты (как при размещении кликом):
     // свисание края разрешено, полный уход за поле — нет.
@@ -421,6 +489,8 @@ export function useCursorTool(options: CursorToolOptions): {
     handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel },
     // Превью имеют смысл только для активного «Курсора».
     resizePreview: active ? resizePreview : null,
+    movePreview: active ? movePreview : null,
+    rotatePreview: active ? rotatePreview : null,
     doorPreview: active ? doorPreview : null,
     stairsPreview: active ? stairsPreview : null,
   }

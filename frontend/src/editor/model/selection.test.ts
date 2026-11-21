@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   footprintRect,
   doorHandleAt,
+  MIN_OBJECT_SCALE,
   resizeHandleAt,
   resizeHandlePoints,
   resizedFootprint,
+  rotationHandleAt,
+  rotationHandlePoint,
   stairsHandleAt,
 } from './selection'
 import { createStairsPolygon } from './stairs'
@@ -66,16 +69,15 @@ describe('resizeHandleAt', () => {
 })
 
 describe('resizedFootprint', () => {
-  it('grows from the se corner keeping the opposite (nw) corner anchored', () => {
+  it('grows from the se corner keeping the opposite (nw) corner anchored (float)', () => {
     expect(resizedFootprint(object, 'se', { x: 4.2, y: 7.4 })).toEqual({
       x: 1,
       y: 2,
-      scale: { w: 3, h: 5 },
+      scale: { w: 3.2, h: 5.4 },
     })
   })
 
   it('grows from the nw corner keeping the se corner anchored', () => {
-    // Якорь — (3,5); тянем к (0,1) → origin (0,1), размер 3×4.
     expect(resizedFootprint(object, 'nw', { x: 0, y: 1 })).toEqual({
       x: 0,
       y: 1,
@@ -96,17 +98,15 @@ describe('resizedFootprint', () => {
     })
   })
 
-  it('keeps a minimum 1×1 size when dragged onto the anchor', () => {
+  it('keeps the minimum size when dragged onto the anchor', () => {
     expect(resizedFootprint(object, 'se', { x: 1, y: 2 })).toEqual({
       x: 1,
       y: 2,
-      scale: { w: 1, h: 1 },
+      scale: { w: MIN_OBJECT_SCALE, h: MIN_OBJECT_SCALE },
     })
   })
 
   it('never lets the origin go negative', () => {
-    // Якорь se-хендла — противоположный (nw) угол (1,2): origin зажимается
-    // до 0, размер — от (0,0) до якоря.
     expect(resizedFootprint(object, 'se', { x: -5, y: -5 })).toEqual({
       x: 0,
       y: 0,
@@ -114,48 +114,45 @@ describe('resizedFootprint', () => {
     })
   })
 
-  it('snaps a fractional origin to integer cells (never a fractional size)', () => {
-    // Объект, размещённый кликом, может иметь дробный origin (x=2.5).
+  it('keeps a fractional size for a fractional origin and drag (no cell rounding)', () => {
     const float = { id: 2, kindId: 'chair' as const, x: 2.5, y: 3.5, imageId: 'chair-wooden' }
-    // Округление границ: nw → (3,4); тянем se к (5,6) → размер 2×2.
     expect(resizedFootprint(float, 'se', { x: 5, y: 6 })).toEqual({
-      x: 3,
-      y: 4,
-      scale: { w: 2, h: 2 },
+      x: 2.5,
+      y: 3.5,
+      scale: { w: 2.5, h: 2.5 },
     })
-    // Все якоря дают целый размер при дробном origin.
-    for (const handle of ['nw', 'ne', 'sw'] as const) {
-      const bounds = resizedFootprint(float, handle, { x: 6, y: 7 })
-      expect(Number.isInteger(bounds.scale.w)).toBe(true)
-      expect(Number.isInteger(bounds.scale.h)).toBe(true)
-      expect(bounds.scale.w).toBeGreaterThanOrEqual(1)
-      expect(bounds.scale.h).toBeGreaterThanOrEqual(1)
-    }
+    const tiny = resizedFootprint(float, 'se', { x: 2.6, y: 3.6 })
+    expect(tiny.scale.w).toBeCloseTo(MIN_OBJECT_SCALE)
+    expect(tiny.scale.h).toBeCloseTo(MIN_OBJECT_SCALE)
   })
 
-  it('keeps at least 1×1 when the anchor sits at the grid origin', () => {
+  it('allows the right/bottom edge to overhang the map (only the origin is clamped)', () => {
+    expect(resizedFootprint(object, 'se', { x: 50, y: 60 })).toEqual({
+      x: 1,
+      y: 2,
+      scale: { w: 49, h: 58 },
+    })
+  })
+
+  it('keeps the minimum when the anchor sits at the map origin', () => {
     const atZero = { id: 3, kindId: 'chair' as const, x: 0, y: 0, imageId: 'chair-wooden' }
-    // Клампим origin в 0, но размер не вырождается в 0.
+    // Тянем se за пределы origin: кламп в 0 оставляет минимальный размер.
     expect(resizedFootprint(atZero, 'se', { x: -3, y: -3 })).toEqual({
       x: 0,
       y: 0,
-      scale: { w: 1, h: 1 },
+      scale: { w: MIN_OBJECT_SCALE, h: MIN_OBJECT_SCALE },
     })
   })
+})
 
-  it('clamps the moving edge to the grid bounds', () => {
-    // Границы 10×10: тянем se далеко вправо-вниз — origin остаётся внутри.
-    expect(resizedFootprint(object, 'se', { x: 50, y: 60 }, { width: 10, height: 10 })).toEqual({
-      x: 1,
-      y: 2,
-      scale: { w: 8, h: 7 },
-    })
-    // nw: тянем за пределы слева-сверху — origin клампится в 0.
-    expect(resizedFootprint(object, 'nw', { x: -5, y: -5 }, { width: 10, height: 10 })).toEqual({
-      x: 0,
-      y: 0,
-      scale: { w: 3, h: 5 },
-    })
+describe('rotationHandle', () => {
+  it('sits above the top centre and is detected within reach', () => {
+    const point = rotationHandlePoint(object, 32)
+    expect(point.x).toBeCloseTo(2)
+    expect(point.y).toBeCloseTo(2 - 20 / 32)
+    expect(rotationHandleAt(object, point, 32)).toBe(true)
+    expect(rotationHandleAt(object, { x: 1.1, y: 3.5 }, 32)).toBe(false)
+    expect(rotationHandleAt(object, point, 0)).toBe(false)
   })
 })
 

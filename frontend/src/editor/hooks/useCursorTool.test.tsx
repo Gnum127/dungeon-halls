@@ -75,7 +75,7 @@ function Harness({ model, selected, active = true, onSelect, dispatch, onPreview
     offsetX: 0,
     offsetY: 0,
   })
-  const { handlers, resizePreview, stairsPreview } = useCursorTool({
+  const { handlers, resizePreview, movePreview, rotatePreview, stairsPreview } = useCursorTool({
     canvasRef,
     viewportRef,
     store: { dispatch },
@@ -87,6 +87,12 @@ function Harness({ model, selected, active = true, onSelect, dispatch, onPreview
   useEffect(() => {
     onPreview?.(resizePreview)
   }, [resizePreview, onPreview])
+  useEffect(() => {
+    onPreview?.(movePreview)
+  }, [movePreview, onPreview])
+  useEffect(() => {
+    onPreview?.(rotatePreview)
+  }, [rotatePreview, onPreview])
   useEffect(() => {
     onPreview?.(stairsPreview)
   }, [stairsPreview, onPreview])
@@ -700,5 +706,85 @@ describe('useCursorTool', () => {
     fireEvent.pointerUp(canvas, { pointerId: 1, clientX: cellX(1) + 12, clientY: cellX(1) })
 
     expect(dispatch).toHaveBeenCalledWith({ kind: 'moveObject', id: 1, x: 1.375, y: 1 })
+  })
+
+  it('shows a live move preview (object follows the cursor) without dispatching', () => {
+    const previews: unknown[] = []
+    const { canvas, dispatch } = setup(withObject(1, 1), null, true, (preview) =>
+      previews.push(preview),
+    )
+
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: cellX(1), clientY: cellX(1) })
+    fireEvent.pointerMove(canvas, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: cellX(3),
+      clientY: cellX(2),
+    })
+
+    expect(previews.at(-1)).toEqual({ x: 3, y: 2 })
+    expect(dispatch).not.toHaveBeenCalled()
+
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: cellX(3), clientY: cellX(2) })
+    expect(dispatch).toHaveBeenCalledWith({ kind: 'moveObject', id: 1, x: 3, y: 2 })
+  })
+
+  it('rotates the selected object freely around its centre via the handle', () => {
+    const { canvas, dispatch } = setup(withObject(1, 1), { type: 'object', id: 1 })
+
+    // Хендл поворота: центр верхней грани (1.5,1) минус 20px → (1.5, 0.375).
+    fireEvent.pointerDown(canvas, {
+      button: 0,
+      pointerId: 1,
+      clientX: 1.5 * CELL,
+      clientY: 0.375 * CELL,
+    })
+    fireEvent.pointerMove(canvas, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 1.5 * CELL,
+      clientY: 3.5 * CELL,
+    })
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 1.5 * CELL, clientY: 3.5 * CELL })
+
+    // Курсор снизу от центра → 90°.
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect(dispatch).toHaveBeenCalledWith({ kind: 'setObjectRotation', id: 1, rotation: 90 })
+  })
+
+  it('does not dispatch a rotation that ends at the starting angle', () => {
+    const { canvas, dispatch } = setup(withObject(1, 1), { type: 'object', id: 1 })
+
+    fireEvent.pointerDown(canvas, {
+      button: 0,
+      pointerId: 1,
+      clientX: 1.5 * CELL,
+      clientY: 0.375 * CELL,
+    })
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 1.5 * CELL, clientY: 0.375 * CELL })
+
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('shows a live rotation preview while dragging the rotation handle', () => {
+    const previews: unknown[] = []
+    const { canvas } = setup(withObject(1, 1), { type: 'object', id: 1 }, true, (preview) =>
+      previews.push(preview),
+    )
+
+    fireEvent.pointerDown(canvas, {
+      button: 0,
+      pointerId: 1,
+      clientX: 1.5 * CELL,
+      clientY: 0.375 * CELL,
+    })
+    fireEvent.pointerMove(canvas, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 1.5 * CELL,
+      clientY: 3.5 * CELL,
+    })
+
+    expect(previews.at(-1)).toBe(90)
   })
 })

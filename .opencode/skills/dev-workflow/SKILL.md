@@ -148,14 +148,17 @@ npm run build      # сборка + проверка типов tsc
   показывает три хендла (`stairsControlPoints`) и в «Курсоре» тянется за
   `start`/`base`/`end` со снапом 0.5 (`stairsHandleAt` → `setStairsPolygon`,
   живое превью).
-- **Объекты / выделение (этап 28)**: `MapObject.imageId` — изображение
+- **Объекты / выделение (этапы 28/35)**: `MapObject.imageId` — изображение
   экземпляра; этап 32: всегда конкретный вариант вида (`variants: { imageId,
   labelKey }[]`), без `null`/`undefined`;
   глобального `elementImageOverrides`/`render/elementImage.ts` больше нет.
   Единый `SelectedEntity` (`model/selection.ts`) + рамка
-  (`render/selectionHighlight.ts`); в «Курсоре» — перемещение, ресайз за угол
-  (`resizedFootprint` → `setObjectBounds`, живое превью) и поворот
-  (R → `setObjectRotation`), Delete удаляет объект/дверь; коллизии не
+  (`render/selectionHighlight.ts`); в «Курсоре» — перемещение с живой картинкой
+  (`movePreview`), плавный float-ресайз за угол (`resizedFootprint` →
+  `setObjectBounds`, минимум `MIN_OBJECT_SCALE` 0.25) и свободный поворот за
+  хендл над объектом (`rotationHandleAt` → `setObjectRotation`, `rotatePreview`);
+  `ObjectRotation` — произвольное число градусов, `ObjectScale` — float > 0 (этап
+  35); при построении угла нет; Delete удаляет объект/дверь/лестницу; коллизии не
   проверяются; параметры выделенного — в `ToolParams`. Новый вид реестра —
   `ladder`.
 - **Псевдорандом текстур**: `shared/random.ts` — собственный целочисленный хеш

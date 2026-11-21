@@ -33,7 +33,6 @@
       "autoWalls": "Auto walls",
       "doorTexture": "Door texture",
       "texture": "Texture",
-      "objectRotation": "Rotation",
       "selectedObject": "Object selected",
       "selectedDoor": "Door selected",
       "cursorHint": "Click — select, drag — move, Delete — remove",

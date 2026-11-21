@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
 import type { Command } from '../model/commands'
+import { doorHitRadius } from '../model/doors'
 import { doorHitTest } from '../tools/doorHitTest'
 import { doorEndpoints } from '../tools/doorPlacement'
 import type { MapModel } from '../model/types'
@@ -12,8 +13,8 @@ interface DoorToolOptions {
   canvasRef: RefObject<HTMLCanvasElement | null>
   active: boolean
   model: MapModel
-  /** Текстура ставящейся двери (null = жирная линия). */
-  imageId: string | null
+  /** Текстура ставящейся двери (вариант каталога, этап 33). */
+  imageId: string
   viewportRef: RefObject<Viewport>
   onCommit: (command: Command | null) => void
 }
@@ -25,8 +26,6 @@ export interface DoorPreview {
 
 const LEFT_BUTTON = 0
 const RIGHT_BUTTON = 2
-/** Радиус попадания по двери в мировых клетках (примерно половина полотна). */
-const DOOR_HIT_RADIUS = 0.15
 
 function pointsEqual(a: Point, b: Point): boolean {
   return a.x === b.x && a.y === b.y
@@ -62,7 +61,8 @@ export function useDoorTool(options: DoorToolOptions): {
     const world: Point = worldFromEvent(event)
     if (!Number.isFinite(world.x) || !Number.isFinite(world.y)) return
 
-    const hitDoorId = doorHitTest(world, model.doors, DOOR_HIT_RADIUS)
+    const cellSize = viewportRef.current?.cellSize ?? 0
+    const hitDoorId = doorHitTest(world, model.doors, doorHitRadius(cellSize))
     if (hitDoorId) {
       // По двери: правый клик удаляет, левый ничего не делает (угол створки
       // и её текстура правятся в панели параметров — этап 28).
@@ -76,11 +76,11 @@ export function useDoorTool(options: DoorToolOptions): {
 
     event.preventDefault()
     if (!pending) {
-      const { a, b } = doorEndpoints(model, world, world)
+      const { a, b } = doorEndpoints(world, world)
       setPending({ startWorld: world, a, b })
       return
     }
-    const { a, b } = doorEndpoints(model, pending.startWorld, world)
+    const { a, b } = doorEndpoints(pending.startWorld, world)
     setPending(null)
     if (pointsEqual(a, b)) return
     onCommit({ kind: 'addDoor', a, b, imageId })
@@ -90,7 +90,7 @@ export function useDoorTool(options: DoorToolOptions): {
     if (!active || !pending) return
     const world = worldFromEvent(event)
     if (!Number.isFinite(world.x) || !Number.isFinite(world.y)) return
-    const { a, b } = doorEndpoints(model, pending.startWorld, world)
+    const { a, b } = doorEndpoints(pending.startWorld, world)
     setPending((previous) => (previous ? { startWorld: previous.startWorld, a, b } : previous))
   }
 

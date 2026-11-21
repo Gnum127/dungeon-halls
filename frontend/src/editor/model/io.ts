@@ -1,4 +1,5 @@
 import { isKnownKind, isVariantOfKind } from './objects'
+import { isKnownDoorImage } from './doorCatalog'
 import { isValidLightColor, isValidLightRadius } from './lights'
 import { isMapDimension } from '@/config/map.config'
 import { assertValidRegion, isTileTypeName, isValidPolygon } from './regions'
@@ -133,14 +134,10 @@ function parseDoors(value: unknown): Door[] {
     if (pointA.x === pointB.x && pointA.y === pointB.y) {
       throw new MapLoadError(`Door ${id} endpoints must not coincide`)
     }
-    if (
-      imageId !== null &&
-      imageId !== undefined &&
-      (typeof imageId !== 'string' || imageId.length === 0)
-    ) {
-      throw new MapLoadError('Door imageId must be null or a non-empty string')
+    if (typeof imageId !== 'string' || !isKnownDoorImage(imageId)) {
+      throw new MapLoadError(`Door imageId must be a known door image, got ${String(imageId)}`)
     }
-    doors.push({ id, a: pointA, b: pointB, imageId: imageId ?? null })
+    doors.push({ id, a: pointA, b: pointB, imageId })
   }
   return doors
 }

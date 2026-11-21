@@ -44,7 +44,7 @@ export function EditorPage() {
   const [store] = useState(() => new EditorStore(createEmptyMap()))
   const [tileType, setTileType] = useState<TileTypeName>('floor')
   const [tool, setTool] = useState<EditorTool>(() => ({ type: 'cursor' }))
-  const [doorImageId, setDoorImageId] = useState<string | null>(() => loadDoorImageId())
+  const [doorImageId, setDoorImageId] = useState<string>(() => loadDoorImageId())
   const [objectImageId, setObjectImageId] = useState<string>('')
   const [selected, setSelected] = useState<SelectedEntity>(null)
   const [fileStatus, setFileStatus] = useState<FileActionStatus | null>(null)
@@ -124,7 +124,7 @@ export function EditorPage() {
     setTool({ type: 'stairs' })
   }
 
-  function changeDoorImage(imageId: string | null) {
+  function changeDoorImage(imageId: string) {
     // Правка выделенной двери не трогает дефолт будущих размещений.
     if (tool.type === 'cursor' && selectedDoor) {
       store.dispatch({ kind: 'setDoorImage', id: selectedDoor.id, imageId })

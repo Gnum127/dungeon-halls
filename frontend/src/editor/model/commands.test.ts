@@ -143,9 +143,9 @@ describe('doors', () => {
     ).toThrow(/coincide/)
   })
 
-  it('defaults the image to null when none is given', () => {
+  it('defaults the image to the default door variant when none is given', () => {
     const model = applyCommand(makeMap(), { kind: 'addDoor', a: { x: 1, y: 0 }, b: { x: 2, y: 0 } })
-    expect(model.doors[0].imageId).toBeNull()
+    expect(model.doors[0].imageId).toBe('door-wooden')
   })
 
   it('removes a door and throws for an unknown id', () => {
@@ -520,7 +520,7 @@ describe('setObject* commands (этап 28)', () => {
   })
 })
 
-describe('setDoorImage (этап 28)', () => {
+describe('setDoorImage (этапы 28/33)', () => {
   const withDoor = () =>
     applyCommand(makeMap(), { kind: 'addDoor', a: { x: 1, y: 1 }, b: { x: 2, y: 1 } })
 
@@ -530,10 +530,55 @@ describe('setDoorImage (этап 28)', () => {
     const next = applyCommand(model, { kind: 'setDoorImage', id, imageId: 'door-iron' })
     expect(next.doors[0].imageId).toBe('door-iron')
     expect(applyCommand(next, { kind: 'setDoorImage', id, imageId: 'door-iron' })).toBe(next)
-    expect(() => applyCommand(model, { kind: 'setDoorImage', id: 'nope', imageId: null })).toThrow(
-      /not found/,
-    )
+    expect(() =>
+      applyCommand(model, { kind: 'setDoorImage', id: 'nope', imageId: 'door-iron' }),
+    ).toThrow(/not found/)
     expect(() => applyCommand(model, { kind: 'setDoorImage', id, imageId: '' })).toThrow(/imageId/)
+    expect(() => applyCommand(model, { kind: 'setDoorImage', id, imageId: 'nope' })).toThrow(
+      /imageId/,
+    )
+  })
+})
+
+describe('setDoorPoints (этап 33)', () => {
+  const withDoor = () =>
+    applyCommand(makeMap(), { kind: 'addDoor', a: { x: 1, y: 1 }, b: { x: 2, y: 1 } })
+
+  it('replaces both endpoints and no-ops on the same value', () => {
+    const model = withDoor()
+    const id = model.doors[0].id
+    const next = applyCommand(model, {
+      kind: 'setDoorPoints',
+      id,
+      a: { x: 1.5, y: 2 },
+      b: { x: 3.5, y: 2 },
+    })
+    expect(next.doors[0]).toMatchObject({ a: { x: 1.5, y: 2 }, b: { x: 3.5, y: 2 } })
+    expect(
+      applyCommand(next, {
+        kind: 'setDoorPoints',
+        id,
+        a: { x: 1.5, y: 2 },
+        b: { x: 3.5, y: 2 },
+      }),
+    ).toBe(next)
+    expect(next.doors[0].imageId).toBe('door-wooden')
+  })
+
+  it('rejects coinciding endpoints and an unknown id', () => {
+    const model = withDoor()
+    const id = model.doors[0].id
+    expect(() =>
+      applyCommand(model, { kind: 'setDoorPoints', id, a: { x: 1, y: 1 }, b: { x: 1, y: 1 } }),
+    ).toThrow(/coincide/)
+    expect(() =>
+      applyCommand(model, {
+        kind: 'setDoorPoints',
+        id: 'nope',
+        a: { x: 0, y: 0 },
+        b: { x: 1, y: 0 },
+      }),
+    ).toThrow(/not found/)
   })
 })
 
@@ -583,7 +628,7 @@ describe('replaceMap (invariants & aliasing)', () => {
           grid: { width: 10, height: 10, cellSize: 64 },
           regions: [],
           walls: [],
-          doors: [{ id: 'd1', a: { x: 1, y: 1 }, b: { x: 1, y: 1 }, imageId: null }],
+          doors: [{ id: 'd1', a: { x: 1, y: 1 }, b: { x: 1, y: 1 }, imageId: 'door-wooden' }],
           stairs: [],
           objects: [],
           lights: [],

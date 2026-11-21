@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { assertValidDoor, createDoor, doorLength, findDoorById, isValidDoor } from './doors'
+import {
+  assertValidDoor,
+  createDoor,
+  doorHitRadius,
+  doorLength,
+  findDoorById,
+  isValidDoor,
+} from './doors'
 import type { Door } from './doors'
 
 const DOOR: Door = {
   id: 'door-1',
   a: { x: 1, y: 1 },
   b: { x: 2, y: 1 },
-  imageId: null,
+  imageId: 'door-wooden',
 }
 
 describe('assertValidDoor', () => {
@@ -15,12 +22,14 @@ describe('assertValidDoor', () => {
     expect(isValidDoor(DOOR)).toBe(true)
   })
 
-  it('accepts an image-backed door', () => {
-    expect(() => assertValidDoor({ ...DOOR, imageId: 'door-wooden' })).not.toThrow()
+  it('accepts any known door image', () => {
+    expect(() => assertValidDoor({ ...DOOR, imageId: 'door-iron' })).not.toThrow()
   })
 
-  it('rejects an empty imageId (must be null or non-empty)', () => {
+  it('rejects an empty or unknown imageId', () => {
     expect(() => assertValidDoor({ ...DOOR, imageId: '' })).toThrow(/imageId/)
+    expect(() => assertValidDoor({ ...DOOR, imageId: 'nope' })).toThrow(/imageId/)
+    expect(isValidDoor({ ...DOOR, imageId: 'nope' })).toBe(false)
   })
 
   it('rejects coinciding endpoints', () => {
@@ -39,13 +48,13 @@ describe('assertValidDoor', () => {
 })
 
 describe('createDoor', () => {
-  it('creates a texture-less door with a generated id', () => {
+  it('creates a door with the default image and a generated id', () => {
     const door = createDoor({ x: 0, y: 0 }, { x: 1, y: 0 })
     expect(door.id.length).toBeGreaterThan(0)
     expect(door).toMatchObject({
       a: { x: 0, y: 0 },
       b: { x: 1, y: 0 },
-      imageId: null,
+      imageId: 'door-wooden',
     })
   })
 
@@ -69,6 +78,19 @@ describe('createDoor', () => {
 describe('door geometry', () => {
   it('reports the opening length', () => {
     expect(doorLength(DOOR)).toBe(1)
+  })
+})
+
+describe('doorHitRadius', () => {
+  it('derives the radius from the cell size and thickness, not a fixed 0.15', () => {
+    expect(doorHitRadius(32)).toBeCloseTo(0.45, 5)
+    // Измельчание зума расширяет зону попадания, а не сужает до 0.15.
+    expect(doorHitRadius(16)).toBeGreaterThan(doorHitRadius(32))
+    expect(doorHitRadius(32)).toBeGreaterThan(0.15)
+  })
+
+  it('falls back to a sensible radius for a non-positive cell size', () => {
+    expect(doorHitRadius(0)).toBeCloseTo(0.45, 5)
   })
 })
 

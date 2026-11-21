@@ -22,7 +22,7 @@ function withObject(x: number, y: number): MapModel {
 function withDoor(): MapModel {
   return {
     ...createEmptyMap(COLS, ROWS),
-    doors: [{ id: 'door-1', a: { x: 2, y: 2 }, b: { x: 3, y: 2 }, imageId: null }],
+    doors: [{ id: 'door-1', a: { x: 2, y: 2 }, b: { x: 3, y: 2 }, imageId: 'door-wooden' }],
   }
 }
 
@@ -137,6 +137,69 @@ describe('useCursorTool', () => {
     })
 
     expect(onSelect).toHaveBeenCalledWith({ type: 'door', id: 'door-1' })
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('moves the whole door when dragged by its body', () => {
+    const { canvas, dispatch } = setup(withDoor())
+
+    fireEvent.pointerDown(canvas, {
+      button: 0,
+      pointerId: 1,
+      clientX: 2.5 * CELL,
+      clientY: 2 * CELL,
+    })
+    fireEvent.pointerMove(canvas, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 3.5 * CELL,
+      clientY: 3 * CELL,
+    })
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 3.5 * CELL, clientY: 3 * CELL })
+
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect(dispatch).toHaveBeenCalledWith({
+      kind: 'setDoorPoints',
+      id: 'door-1',
+      a: { x: 3, y: 3 },
+      b: { x: 4, y: 3 },
+    })
+  })
+
+  it('drags a single door endpoint by its handle', () => {
+    const { canvas, dispatch } = setup(withDoor(), { type: 'door', id: 'door-1' })
+
+    // Тянем конец `a` (2,2) на +0.5 клетки вправо — второй конец неподвижен.
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 2 * CELL, clientY: 2 * CELL })
+    fireEvent.pointerMove(canvas, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 2.5 * CELL,
+      clientY: 2 * CELL,
+    })
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 2.5 * CELL, clientY: 2 * CELL })
+
+    expect(dispatch).toHaveBeenCalledWith({
+      kind: 'setDoorPoints',
+      id: 'door-1',
+      a: { x: 2.5, y: 2 },
+      b: { x: 3, y: 2 },
+    })
+  })
+
+  it('does not commit a door drag that collapses the endpoints', () => {
+    const { canvas, dispatch } = setup(withDoor(), { type: 'door', id: 'door-1' })
+
+    // Тянем конец `a` точно на конец `b` — вырожденный проём не коммитим.
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 2 * CELL, clientY: 2 * CELL })
+    fireEvent.pointerMove(canvas, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 3 * CELL,
+      clientY: 2 * CELL,
+    })
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 3 * CELL, clientY: 2 * CELL })
+
     expect(dispatch).not.toHaveBeenCalled()
   })
 
@@ -304,7 +367,9 @@ describe('useCursorTool', () => {
   it('moves a footprint that overhangs the right edge (origin stays inside)', () => {
     const model: MapModel = {
       ...createEmptyMap(COLS, ROWS),
-      objects: [{ id: 1, kindId: 'torch', x: 1, y: 1, scale: { w: 2, h: 1 }, imageId: 'torch-wall' }],
+      objects: [
+        { id: 1, kindId: 'torch', x: 1, y: 1, scale: { w: 2, h: 1 }, imageId: 'torch-wall' },
+      ],
     }
     const { canvas, dispatch } = setup(model)
 

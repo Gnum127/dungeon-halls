@@ -1,20 +1,15 @@
-import { snapToCellCharacteristics } from '../model/snap'
-import type { MapModel } from '../model/types'
+import { snapToHalfGrid } from '../model/snap'
 import type { Point } from '@/shared/point'
 
 /**
- * Концы двери по двум кликам: обе точки привязываются к характеристическим
- * точкам своих клеток (9 узлов 0.5×0.5 при покрытии, 4 угла без). Дверь НЕ
- * магнитится к стене — разрыв стены делает `wallRuns` по факту пересечения.
- * Чистая функция для тестов.
+ * Концы двери по двум кликам: обе точки привязываются к полной полуклеточной
+ * сетке 0.5 (середины рёбер + центр клетки), независимо от покрытия (этап 33).
+ * Дверь НЕ магнитится к стене — разрыв стены делает `wallRuns` по факту
+ * пересечения. Чистая функция для тестов.
  */
-export function doorEndpoints(
-  model: MapModel,
-  startWorld: Point,
-  endWorld: Point,
-): { a: Point; b: Point } {
+export function doorEndpoints(startWorld: Point, endWorld: Point): { a: Point; b: Point } {
   return {
-    a: snapToCellCharacteristics(model, startWorld),
-    b: snapToCellCharacteristics(model, endWorld),
+    a: snapToHalfGrid(startWorld),
+    b: snapToHalfGrid(endWorld),
   }
 }

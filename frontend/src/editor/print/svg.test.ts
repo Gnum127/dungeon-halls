@@ -175,7 +175,7 @@ describe('buildSvg', () => {
       ],
       { id: 'w1' },
     )
-    const door = { id: 'd1', a: { x: 1.5, y: 0 }, b: { x: 2.5, y: 0 }, imageId: null }
+    const door = { id: 'd1', a: { x: 1.5, y: 0 }, b: { x: 2.5, y: 0 }, imageId: 'door-wooden' }
     const svg = buildSvg(model({ walls: [wall], doors: [door] }))
     const body = svg.split('\n').find((line) => line.includes(`stroke="${WALL_COLOR}"`))
     expect(body).toBeDefined()
@@ -255,14 +255,14 @@ describe('buildSvg', () => {
   })
 
   it('renders a door as a filled rectangle along its opening', () => {
-    const door = { id: 'd1', a: { x: 0, y: 0 }, b: { x: 1, y: 0 }, imageId: null }
+    const door = { id: 'd1', a: { x: 0, y: 0 }, b: { x: 1, y: 0 }, imageId: 'door-wooden' }
     const svg = buildSvg(model({ doors: [door] }))
 
     expect(svg).toContain(`fill="${DOOR_FILL_COLOR}"`)
   })
 
   it('rotates the door strip along the a–b segment', () => {
-    const door = { id: 'd1', a: { x: 0, y: 0 }, b: { x: 0, y: 1 }, imageId: null }
+    const door = { id: 'd1', a: { x: 0, y: 0 }, b: { x: 0, y: 1 }, imageId: 'door-wooden' }
     const svg = buildSvg(model({ doors: [door] }))
 
     // Start at the origin, segment along +y → 90°; 1 cell = 64 units wide.
@@ -271,7 +271,7 @@ describe('buildSvg', () => {
   })
 
   it('anchors the SVG door rotation at the segment start', () => {
-    const door = { id: 'd1', a: { x: 2, y: 3 }, b: { x: 3, y: 3 }, imageId: null }
+    const door = { id: 'd1', a: { x: 2, y: 3 }, b: { x: 3, y: 3 }, imageId: 'door-wooden' }
     // 64 units/cell → start at (128, 192), segment along +x → 0°.
     expect(buildSvg(model({ doors: [door] }))).toContain('transform="translate(128 192) rotate(0)"')
   })

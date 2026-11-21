@@ -4,14 +4,16 @@ import type { RefObject } from 'react'
 import { isEditableTarget } from '../dom/isEditableTarget'
 import type { Command } from '../model/commands'
 import { findObjectById } from '../model/objects'
-import { resizeHandleAt, resizedFootprint } from '../model/selection'
-import type { ObjectBounds, ResizeHandle, SelectedEntity } from '../model/selection'
+import { doorHitRadius, findDoorById } from '../model/doors'
+import { doorHandleAt, resizeHandleAt, resizedFootprint } from '../model/selection'
+import type { DoorHandle, ObjectBounds, ResizeHandle, SelectedEntity } from '../model/selection'
 import { snapToHalfGrid } from '../model/snap'
 import type { MapModel } from '../model/types'
 import { doorHitTest } from '../tools/doorHitTest'
 import { topmostObjectAt } from '../tools/objects'
 import type { Viewport } from '../render/viewport'
 import { useWorldPointFromEvent } from './useCellFromEvent'
+import type { Point } from '@/shared/point'
 
 interface CursorToolOptions {
   canvasRef: RefObject<HTMLCanvasElement | null>
@@ -44,17 +46,36 @@ interface ResizeState {
   bounds: ObjectBounds
 }
 
-type DragState = MoveState | ResizeState
+interface DoorDragState {
+  readonly mode: 'door'
+  pointerId: number
+  doorId: string
+  handle: DoorHandle
+  pointerStartX: number
+  pointerStartY: number
+  startA: Point
+  startB: Point
+  nextA: Point
+  nextB: Point
+}
+
+type DragState = MoveState | ResizeState | DoorDragState
+
+/** Превью перетаскивания двери (живое, до отпускания кнопки). */
+export interface DoorDragPreview {
+  readonly id: string
+  readonly a: Point
+  readonly b: Point
+}
 
 const LEFT_BUTTON = 0
-/** Радиус попадания по двери в мировых клетках (примерно половина полотна). */
-const DOOR_HIT_RADIUS = 0.15
 
 /**
  * Инструмент «Курсор» (этап 28): клик выделяет объект/дверь (мимо — снимает
  * выделение), перетаскивание перемещает объект в float-координатах (одно
  * перетаскивание = одна команда), Shift снапит к полуклетке; за угловой хендл
  * выделенного объекта — ресайз с живым превью (`setObjectBounds` на отпускании);
+ * дверь тянется за концы `a`/`b` или тело (`setDoorPoints`, этап 33);
  * Delete/Backspace удаляет выделенное (объект или дверь).
  */
 export function useCursorTool(options: CursorToolOptions): {
@@ -66,10 +87,13 @@ export function useCursorTool(options: CursorToolOptions): {
   }
   /** Превью ресайза: рамка рисуется по этим bounds до отпускания кнопки. */
   resizePreview: ObjectBounds | null
+  /** Превью перетаскивания двери: рисуется по этим точкам до отпускания. */
+  doorPreview: DoorDragPreview | null
 } {
   const { canvasRef, viewportRef, store, model, active, selected, onSelect } = options
   const dragRef = useRef<DragState | null>(null)
   const [resizePreview, setResizePreview] = useState<ObjectBounds | null>(null)
+  const [doorPreview, setDoorPreview] = useState<DoorDragPreview | null>(null)
 
   const worldPointFromEvent = useWorldPointFromEvent(canvasRef, viewportRef)
 
@@ -89,11 +113,13 @@ export function useCursorTool(options: CursorToolOptions): {
     const world = worldPointFromEvent(event)
     if (!Number.isFinite(world.x) || !Number.isFinite(world.y)) return
 
-    // Чистим возможное превью ресайза, оставшееся от прошлого инструмента.
+    // Чистим возможные превью, оставшиеся от прошлого инструмента.
     if (resizePreview !== null) setResizePreview(null)
+    if (doorPreview !== null) setDoorPreview(null)
+
+    const cellSize = viewportRef.current?.cellSize ?? 0
 
     // Ресайз выделенного объекта — приоритетнее перемещения и выбора.
-    const cellSize = viewportRef.current?.cellSize ?? 0
     if (selectedObject && cellSize > 0) {
       const handle = resizeHandleAt(selectedObject, world, cellSize)
       if (handle) {
@@ -135,10 +161,26 @@ export function useCursorTool(options: CursorToolOptions): {
       return
     }
 
-    const doorId = doorHitTest(world, model.doors, DOOR_HIT_RADIUS)
-    if (doorId) {
+    const doorId = doorHitTest(world, model.doors, doorHitRadius(cellSize))
+    const door = doorId ? findDoorById(model.doors, doorId) : undefined
+    if (door) {
       event.preventDefault()
-      onSelect({ type: 'door', id: doorId })
+      onSelect({ type: 'door', id: door.id })
+      capturePointer(event)
+      dragRef.current = {
+        mode: 'door',
+        pointerId: event.pointerId,
+        doorId: door.id,
+        // Рядом с концом — тянем конец, иначе всё полотно.
+        handle: doorHandleAt(door, world, cellSize) ?? 'body',
+        pointerStartX: world.x,
+        pointerStartY: world.y,
+        startA: { ...door.a },
+        startB: { ...door.b },
+        nextA: { ...door.a },
+        nextB: { ...door.b },
+      }
+      setDoorPreview({ id: door.id, a: door.a, b: door.b })
       return
     }
 
@@ -164,6 +206,34 @@ export function useCursorTool(options: CursorToolOptions): {
       return
     }
 
+    if (drag.mode === 'door') {
+      const dx = world.x - drag.pointerStartX
+      const dy = world.y - drag.pointerStartY
+      let a = { ...drag.startA }
+      let b = { ...drag.startB }
+      if (drag.handle !== 'b') a = { x: a.x + dx, y: a.y + dy }
+      if (drag.handle !== 'a') b = { x: b.x + dx, y: b.y + dy }
+      if (event.shiftKey) {
+        if (drag.handle === 'a') {
+          a = snapToHalfGrid(a)
+        } else if (drag.handle === 'b') {
+          b = snapToHalfGrid(b)
+        } else {
+          // Тело: снапим якорь `a`, а `b` сдвигаем на ту же дельту — длина проёма
+          // не меняется (снапить оба конца независимо нельзя).
+          const snapped = snapToHalfGrid(a)
+          const shiftX = snapped.x - a.x
+          const shiftY = snapped.y - a.y
+          a = snapped
+          b = { x: b.x + shiftX, y: b.y + shiftY }
+        }
+      }
+      drag.nextA = a
+      drag.nextB = b
+      setDoorPreview({ id: drag.doorId, a, b })
+      return
+    }
+
     let nextX = drag.objectStartX + (world.x - drag.pointerStartX)
     let nextY = drag.objectStartY + (world.y - drag.pointerStartY)
     if (event.shiftKey) {
@@ -184,13 +254,32 @@ export function useCursorTool(options: CursorToolOptions): {
     // Жест сорван — изменение не применяется.
     dragRef.current = null
     setResizePreview(null)
+    setDoorPreview(null)
   }
 
   function finishDrag() {
     const drag = dragRef.current
     dragRef.current = null
     setResizePreview(null)
+    setDoorPreview(null)
     if (!drag) return
+
+    if (drag.mode === 'door') {
+      // Дверь могли удалить во время drag — невалидную команду не отправляем.
+      if (!findDoorById(model.doors, drag.doorId)) return
+      const { nextA, nextB } = drag
+      const unchanged =
+        nextA.x === drag.startA.x &&
+        nextA.y === drag.startA.y &&
+        nextB.x === drag.startB.x &&
+        nextB.y === drag.startB.y
+      // Вырожденный проём (концы совпали) не коммитим — иначе RangeError.
+      const coincident = nextA.x === nextB.x && nextA.y === nextB.y
+      if (unchanged || coincident) return
+      store.dispatch({ kind: 'setDoorPoints', id: drag.doorId, a: nextA, b: nextB })
+      return
+    }
+
     // Объект могли удалить во время drag — невалидную команду не отправляем.
     if (!findObjectById(model.objects, drag.objectId)) return
 
@@ -235,7 +324,8 @@ export function useCursorTool(options: CursorToolOptions): {
 
   return {
     handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel },
-    // Превью ресайза имеет смысл только для активного «Курсора».
+    // Превью имеют смысл только для активного «Курсора».
     resizePreview: active ? resizePreview : null,
+    doorPreview: active ? doorPreview : null,
   }
 }

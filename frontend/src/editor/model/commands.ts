@@ -56,9 +56,16 @@ export type Command =
       readonly kind: 'addDoor'
       readonly a: Point
       readonly b: Point
-      readonly imageId?: string | null
+      /** Конкретный вариант текстуры; по умолчанию — дефолтная дверь. */
+      readonly imageId?: string
     }
   | { readonly kind: 'removeDoor'; readonly id: string }
+  | {
+      readonly kind: 'setDoorPoints'
+      readonly id: string
+      readonly a: Point
+      readonly b: Point
+    }
   | { readonly kind: 'addStairs'; readonly polygon: readonly Point[] }
   | { readonly kind: 'removeStairs'; readonly id: string }
   | {
@@ -96,7 +103,7 @@ export type Command =
       readonly y: number
       readonly scale: ObjectScale
     }
-  | { readonly kind: 'setDoorImage'; readonly id: string; readonly imageId: string | null }
+  | { readonly kind: 'setDoorImage'; readonly id: string; readonly imageId: string }
   | {
       readonly kind: 'addLight'
       readonly x: number
@@ -361,8 +368,8 @@ function setWalls(model: MapModel, updates: readonly WallUpdate[]): MapModel {
   return { ...model, walls: [...wallsById.values()] }
 }
 
-function addDoor(model: MapModel, a: Point, b: Point, imageId: string | null): MapModel {
-  const door = createDoor(a, b, { imageId })
+function addDoor(model: MapModel, a: Point, b: Point, imageId?: string): MapModel {
+  const door = createDoor(a, b, imageId !== undefined ? { imageId } : {})
   return { ...model, doors: [...model.doors, door] }
 }
 
@@ -371,6 +378,21 @@ function removeDoor(model: MapModel, id: string): MapModel {
     throw new RangeError(`Door ${id} not found`)
   }
   return { ...model, doors: model.doors.filter((door) => door.id !== id) }
+}
+
+/** Перетаскивание концов/тела двери: заменяет оба конца проёма одной командой. */
+function setDoorPoints(model: MapModel, id: string, a: Point, b: Point): MapModel {
+  const door = findDoorById(model.doors, id)
+  if (!door) {
+    throw new RangeError(`Door ${id} not found`)
+  }
+  const next: Door = { ...door, a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y } }
+  assertValidDoor(next)
+  if (deepEqual(door, next)) return model
+  return {
+    ...model,
+    doors: model.doors.map((candidate) => (candidate.id === id ? next : candidate)),
+  }
 }
 
 function addStairs(model: MapModel, polygon: readonly Point[]): MapModel {
@@ -496,20 +518,17 @@ function setObjectImage(model: MapModel, id: number, imageId: string): MapModel 
   }
 }
 
-function setDoorImage(model: MapModel, id: string, imageId: string | null): MapModel {
+function setDoorImage(model: MapModel, id: string, imageId: string): MapModel {
   const door = findDoorById(model.doors, id)
   if (!door) {
     throw new RangeError(`Door ${id} not found`)
   }
-  if (imageId !== null && (typeof imageId !== 'string' || imageId.length === 0)) {
-    throw new RangeError('Door imageId must be null or a non-empty string')
-  }
+  const next: Door = { ...door, imageId }
+  assertValidDoor(next)
   if (door.imageId === imageId) return model
   return {
     ...model,
-    doors: model.doors.map((candidate) =>
-      candidate.id === id ? { ...candidate, imageId } : candidate,
-    ),
+    doors: model.doors.map((candidate) => (candidate.id === id ? next : candidate)),
   }
 }
 
@@ -570,9 +589,11 @@ export function applyCommand(model: MapModel, command: Command): MapModel {
     case 'setWalls':
       return setWalls(model, command.updates)
     case 'addDoor':
-      return addDoor(model, command.a, command.b, command.imageId ?? null)
+      return addDoor(model, command.a, command.b, command.imageId)
     case 'removeDoor':
       return removeDoor(model, command.id)
+    case 'setDoorPoints':
+      return setDoorPoints(model, command.id, command.a, command.b)
     case 'addStairs':
       return addStairs(model, command.polygon)
     case 'removeStairs':

@@ -18,7 +18,7 @@ export interface ToolParamsProps {
   tileType: TileTypeName
   vertexCount: number
   autoWalls: boolean
-  doorImageId: string | null
+  doorImageId: string
   /** Выделенный объект (режим «Курсор»), если есть. */
   selectedObject?: MapObject
   /** Выделенная дверь (режим «Курсор»), если есть. */
@@ -27,7 +27,7 @@ export interface ToolParamsProps {
   onToggleEraser: () => void
   onVertexCountChange: (count: number) => void
   onAutoWallsChange: (value: boolean) => void
-  onDoorImageChange: (imageId: string | null) => void
+  onDoorImageChange: (imageId: string) => void
   onObjectImageChange: (imageId: string) => void
   onObjectRotationChange: (rotation: ObjectRotation) => void
 }
@@ -94,12 +94,9 @@ export function ToolParams(props: ToolParamsProps) {
           <label className={styles.field}>
             <span>{t('editor.toolParams.doorTexture')}</span>
             <select
-              value={props.selectedDoor.imageId ?? ''}
-              onChange={(event) =>
-                props.onDoorImageChange(event.target.value === '' ? null : event.target.value)
-              }
+              value={props.selectedDoor.imageId}
+              onChange={(event) => props.onDoorImageChange(event.target.value)}
             >
-              <option value="">{t('editor.doors.none')}</option>
               {DOOR_CATALOG.map((entry) => (
                 <option key={entry.imageId} value={entry.imageId}>
                   {t(entry.labelKey)}
@@ -176,12 +173,9 @@ export function ToolParams(props: ToolParamsProps) {
         <label className={styles.field}>
           <span>{t('editor.toolParams.doorTexture')}</span>
           <select
-            value={props.doorImageId ?? ''}
-            onChange={(event) =>
-              props.onDoorImageChange(event.target.value === '' ? null : event.target.value)
-            }
+            value={props.doorImageId}
+            onChange={(event) => props.onDoorImageChange(event.target.value)}
           >
-            <option value="">{t('editor.doors.none')}</option>
             {DOOR_CATALOG.map((entry) => (
               <option key={entry.imageId} value={entry.imageId}>
                 {t(entry.labelKey)}

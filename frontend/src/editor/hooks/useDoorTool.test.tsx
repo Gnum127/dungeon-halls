@@ -35,14 +35,14 @@ function withDoor(): MapModel {
     kind: 'addDoor',
     a: { x: 4.5, y: 0 },
     b: { x: 5.5, y: 0 },
-    imageId: null,
+    imageId: 'door-wooden',
   })
 }
 
 interface HarnessProps {
   model: MapModel
   active?: boolean
-  imageId?: string | null
+  imageId?: string
   viewport?: Partial<Viewport>
   onCommit: (command: Command | null) => void
   onPreview: (preview: DoorPreview | null) => void
@@ -51,7 +51,7 @@ interface HarnessProps {
 function Harness({
   model,
   active = true,
-  imageId = null,
+  imageId = 'door-wooden',
   viewport: vp,
   onCommit,
   onPreview,
@@ -80,17 +80,14 @@ function Harness({
   return <canvas ref={canvasRef} data-testid="canvas" {...handlers} />
 }
 
-function setup(
-  model: MapModel,
-  opts: { imageId?: string | null; viewport?: Partial<Viewport> } = {},
-) {
+function setup(model: MapModel, opts: { imageId?: string; viewport?: Partial<Viewport> } = {}) {
   const onCommit = vi.fn<(command: Command | null) => void>()
   const onPreview = vi.fn<(preview: DoorPreview | null) => void>()
   const renderTree = (active: boolean) => (
     <Harness
       model={model}
       active={active}
-      imageId={opts.imageId ?? null}
+      imageId={opts.imageId ?? 'door-wooden'}
       viewport={opts.viewport}
       onCommit={onCommit}
       onPreview={onPreview}
@@ -134,7 +131,7 @@ describe('useDoorTool', () => {
       expect.objectContaining({
         kind: 'addDoor',
         a: { x: 1, y: 1 },
-        b: { x: 4, y: 1 },
+        b: { x: 3.5, y: 1 },
         imageId: 'door-iron',
       }),
     )
@@ -149,8 +146,8 @@ describe('useDoorTool', () => {
     expect(onCommit).toHaveBeenCalledWith(
       expect.objectContaining({
         kind: 'addDoor',
-        a: { x: 4, y: 0 },
-        b: { x: 7, y: 0 },
+        a: { x: 4.5, y: 0.5 },
+        b: { x: 6.5, y: 0.5 },
       }),
     )
   })
@@ -161,7 +158,7 @@ describe('useDoorTool', () => {
     onPreview.mockClear()
     move(3.7 * CELL, 1.2 * CELL)
 
-    expect(onPreview).toHaveBeenLastCalledWith({ a: { x: 1, y: 1 }, b: { x: 4, y: 1 } })
+    expect(onPreview).toHaveBeenLastCalledWith({ a: { x: 1, y: 1 }, b: { x: 3.5, y: 1 } })
   })
 
   it('does not commit a door when both clicks coincide', () => {

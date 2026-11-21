@@ -28,9 +28,9 @@ describe('DOOR_CATALOG', () => {
 })
 
 describe('isKnownDoorImage', () => {
-  it('accepts catalog images and rejects unknown ids and null', () => {
+  it('accepts catalog images and rejects unknown ids', () => {
     expect(isKnownDoorImage('door-iron')).toBe(true)
     expect(isKnownDoorImage('nope')).toBe(false)
-    expect(isKnownDoorImage(null)).toBe(false)
+    expect(isKnownDoorImage('')).toBe(false)
   })
 })

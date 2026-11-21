@@ -10,7 +10,9 @@ import { useHoverCell } from '../hooks/useHoverCell'
 import { useLightTool } from '../hooks/useLightTool'
 import { useDoorTool } from '../hooks/useDoorTool'
 import { useStairsTool } from '../hooks/useStairsTool'
-import { DOOR_FILL_COLOR, DOOR_THICKNESS_FRACTION, STAIRS_OUTLINE_COLOR } from '../render/colors'
+import { DOOR_FILL_COLOR, STAIRS_OUTLINE_COLOR } from '../render/colors'
+import { DEFAULT_DOOR_IMAGE_ID } from '../model/doorCatalog'
+import { DOOR_THICKNESS_FRACTION } from '../model/doors'
 import { drawStairsSelection } from '../render/stairsHighlight'
 import { drawDoorSelection, drawObjectSelection } from '../render/selectionHighlight'
 import type { SelectedEntity } from '../model/selection'
@@ -143,7 +145,7 @@ export function CanvasView({
     canvasRef,
     active: tool.type === 'door',
     model,
-    imageId: tool.type === 'door' ? tool.imageId : null,
+    imageId: tool.type === 'door' ? tool.imageId : DEFAULT_DOOR_IMAGE_ID,
     viewportRef,
     onCommit,
   })
@@ -178,7 +180,7 @@ export function CanvasView({
     tool,
   })
 
-  const { handlers: cursorHandlers, resizePreview } = useCursorTool({
+  const { handlers: cursorHandlers, resizePreview, doorPreview: doorDragPreview } = useCursorTool({
     canvasRef,
     viewportRef,
     store,
@@ -237,7 +239,14 @@ export function CanvasView({
             : selectedObject
         drawObjectSelection(ctx, frame, viewport)
       }
-      if (selectedDoor) drawDoorSelection(ctx, selectedDoor, viewport)
+      if (selectedDoor) {
+        // Во время перетаскивания двери полоса/хендлы идут по превью.
+        const frame =
+          doorDragPreview !== null && doorDragPreview.id === selectedDoor.id
+            ? { ...selectedDoor, a: doorDragPreview.a, b: doorDragPreview.b }
+            : selectedDoor
+        drawDoorSelection(ctx, frame, viewport)
+      }
     }
 
     if (hoverCell && hoverWorld) {
@@ -340,6 +349,7 @@ export function CanvasView({
     stairsPreview,
     selected,
     resizePreview,
+    doorDragPreview,
     tileType,
     autoWalls,
     textures,

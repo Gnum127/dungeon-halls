@@ -53,18 +53,18 @@ describe('EditorPage', () => {
     fireEvent.click(within(bar).getByRole('button', { name: 'Door' }))
 
     const select = screen.getByRole('combobox', { name: 'Door texture' })
-    expect(select).toHaveValue('')
+    expect(select).toHaveValue('door-wooden')
     // The leaf-angle field is gone for good.
     expect(screen.queryByRole('spinbutton', { name: 'Leaf angle' })).toBeNull()
 
-    fireEvent.change(select, { target: { value: 'door-wooden' } })
-    expect(select).toHaveValue('door-wooden')
+    fireEvent.change(select, { target: { value: 'door-iron' } })
+    expect(select).toHaveValue('door-iron')
 
     fireEvent.click(within(bar).getByRole('button', { name: 'Stairs' }))
     expect(screen.queryByRole('combobox', { name: 'Door texture' })).toBeNull()
 
     fireEvent.click(within(bar).getByRole('button', { name: 'Door' }))
-    expect(screen.getByRole('combobox', { name: 'Door texture' })).toHaveValue('door-wooden')
+    expect(screen.getByRole('combobox', { name: 'Door texture' })).toHaveValue('door-iron')
   })
 
   it('does not carry an object texture over to another kind', async () => {

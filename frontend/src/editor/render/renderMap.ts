@@ -1,8 +1,7 @@
 import { isKnownKind, OBJECT_COLORS } from '../model/objects'
-import { DEFAULT_DOOR_IMAGE_ID } from '../model/doorCatalog'
 import { regionBounds } from '../model/regions'
 import { gridPoints } from '../model/coverage'
-import { doorLength } from '../model/doors'
+import { doorLength, DOOR_THICKNESS_FRACTION } from '../model/doors'
 import type { WallSegment } from '../model/wallSegments'
 import type { MapModel } from '../model/types'
 import type { TerrainRegion } from '../model/regions'
@@ -12,7 +11,6 @@ import type { TextureRenderContext } from './sprites/loader'
 import {
   CANVAS_BACKGROUND_COLOR,
   DOOR_FILL_COLOR,
-  DOOR_THICKNESS_FRACTION,
   EMPTY_GRID_POINT_COLOR,
   EMPTY_GRID_POINT_RADIUS_SCALE,
   FALLBACK_OBJECT_COLOR,
@@ -379,9 +377,8 @@ function drawWall(
 
 /**
  * Дверь — самостоятельный проём: створка всегда закрыта и лежит на отрезке
- * `a`–`b`. Рисуется текстурой варианта (`objectTextures[imageId]`, этап 32);
- * при отсутствии imageId/записи — текстурой двери по умолчанию, иначе жирной
- * заливкой по проёму.
+ * `a`–`b`. Рисуется текстурой варианта (`objectTextures[imageId]`, этап 33);
+ * при отсутствии записи — жирная заливка по проёму.
  */
 function drawDoor(
   ctx: CanvasRenderingContext2D,
@@ -398,8 +395,7 @@ function drawDoor(
   ctx.translate(door.a.x * cellSize - offsetX, door.a.y * cellSize - offsetY)
   ctx.rotate(angle)
 
-  const imageId = door.imageId ?? DEFAULT_DOOR_IMAGE_ID
-  const image = textures?.objectTextures[imageId]
+  const image = textures?.objectTextures[door.imageId]
   ctx.fillStyle = DOOR_FILL_COLOR
   if (image) {
     ctx.drawImage(image, 0, -thickness / 2, length, thickness)

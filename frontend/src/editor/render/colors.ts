@@ -53,7 +53,5 @@ export const SNAP_NEAREST_RADIUS = 3.5
 /** Единственный цвет стены (этап 31): чёрный, без отдельного контура. */
 export const WALL_COLOR = '#000000'
 export const DOOR_FILL_COLOR = '#b0762f'
-/** Толщина полотна двери в долях клетки. */
-export const DOOR_THICKNESS_FRACTION = 0.18
 export const LIGHT_GLOW_COLOR = 'rgba(255, 214, 130, 0.28)'
 export const LIGHT_MARKER_COLOR = '#ffb340'

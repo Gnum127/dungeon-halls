@@ -7,7 +7,7 @@ export type WallExtends = 'left' | 'right' | 'both'
 
 export const WALL_EXTENDS: readonly WallExtends[] = ['left', 'right', 'both']
 
-export const DEFAULT_WALL_THICKNESS = 0.5
+export const DEFAULT_WALL_THICKNESS = 0.167
 
 /**
  * Стена — векторная ломаная с телом. Заменяет клеточные рёбра старой модели:

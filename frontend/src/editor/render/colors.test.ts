@@ -5,6 +5,7 @@ import {
   SNAP_CANDIDATE_COLOR,
   SNAP_NEAREST_COLOR,
   TILE_COLORS,
+  WALL_COLOR,
 } from './colors'
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i
@@ -33,9 +34,18 @@ describe('render colors (светлая тема)', () => {
   })
 
   it('палитра рендера — корректные hex-цвета', () => {
-    const palette = [CANVAS_BACKGROUND_COLOR, HIGHLIGHT_COLOR, ...Object.values(TILE_COLORS)]
+    const palette = [
+      CANVAS_BACKGROUND_COLOR,
+      HIGHLIGHT_COLOR,
+      WALL_COLOR,
+      ...Object.values(TILE_COLORS),
+    ]
     for (const color of palette) {
       expect(color).toMatch(HEX_COLOR)
     }
+  })
+
+  it('цвет стены — чёрный (один цвет вместо тела + контура)', () => {
+    expect(WALL_COLOR).toBe('#000000')
   })
 })

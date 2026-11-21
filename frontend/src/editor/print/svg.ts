@@ -22,8 +22,7 @@ import {
   STAIRS_OUTLINE_COLOR,
   STAIRS_STEP_COLOR,
   TILE_COLORS,
-  WALL_BODY_COLOR,
-  WALL_LINE_COLOR,
+  WALL_COLOR,
 } from '../render/colors'
 import { cellCenterAt, DOOR_GAP_CLEARANCE, stairsStepSegments, wallRuns } from '../render/geometry'
 
@@ -169,14 +168,10 @@ export function buildSvg(model: MapModel, options?: BuildSvgOptions): string {
       byThickness.set(wall.thickness, (byThickness.get(wall.thickness) ?? '') + seg.join(''))
     }
     for (const [thickness, path] of byThickness) {
-      const bodyWidth = fmt(Math.max(3, thickness * s))
-      const lineWidth = fmt(Math.max(1.5, thickness * s * 0.35))
+      const bodyWidth = fmt(Math.max(2, thickness * s))
       const join = 'stroke-linecap="round" stroke-linejoin="round"'
       parts.push(
-        `<path d="${path}" fill="none" stroke="${WALL_BODY_COLOR}" stroke-width="${bodyWidth}" ${join}/>`,
-      )
-      parts.push(
-        `<path d="${path}" fill="none" stroke="${WALL_LINE_COLOR}" stroke-width="${lineWidth}" ${join}/>`,
+        `<path d="${path}" fill="none" stroke="${WALL_COLOR}" stroke-width="${bodyWidth}" ${join}/>`,
       )
     }
   }

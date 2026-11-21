@@ -28,8 +28,7 @@ import {
   STAIRS_OUTLINE_COLOR,
   STAIRS_STEP_COLOR,
   TILE_COLORS,
-  WALL_BODY_COLOR,
-  WALL_LINE_COLOR,
+  WALL_COLOR,
 } from './colors'
 import {
   cellCenterAt,
@@ -361,8 +360,9 @@ function drawObject(
 }
 
 /**
- * Тело стены (утолщение) + тонкий контур поверх; замкнутый контур — одним
- * путём. Проёмы дверей вырезают интервал стены плюс зазор (`DOOR_GAP_CLEARANCE`).
+ * Стена одним проходом (этап 31): тело толщиной `thickness` чёрным цветом, без
+ * отдельного контура. Замкнутый контур — одним путём. Проёмы дверей вырезают
+ * интервал стены плюс зазор (`DOOR_GAP_CLEARANCE`).
  */
 function drawWall(
   ctx: CanvasRenderingContext2D,
@@ -372,12 +372,14 @@ function drawWall(
 ): void {
   if (wall.points.length < 2) return
   const { cellSize, offsetX, offsetY } = viewport
-  const bodyWidth = Math.max(3, wall.thickness * cellSize)
+  const lineWidth = Math.max(2, wall.thickness * cellSize)
   const runs = wallRuns(wall, doors, DOOR_GAP_CLEARANCE)
 
   ctx.lineCap = 'round'
   // Скруглённые углы: у замкнутого контура нет концов — только стыки.
   ctx.lineJoin = 'round'
+  ctx.strokeStyle = WALL_COLOR
+  ctx.lineWidth = lineWidth
 
   for (const run of runs) {
     ctx.beginPath()
@@ -388,13 +390,6 @@ function drawWall(
     const first = run[0]
     const last = run[run.length - 1]
     if (first.x === last.x && first.y === last.y) ctx.closePath()
-
-    ctx.strokeStyle = WALL_BODY_COLOR
-    ctx.lineWidth = bodyWidth
-    ctx.stroke()
-
-    ctx.strokeStyle = WALL_LINE_COLOR
-    ctx.lineWidth = Math.max(1.5, bodyWidth * 0.35)
     ctx.stroke()
   }
 }

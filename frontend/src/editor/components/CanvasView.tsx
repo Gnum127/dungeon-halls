@@ -180,7 +180,12 @@ export function CanvasView({
     tool,
   })
 
-  const { handlers: cursorHandlers, resizePreview, doorPreview: doorDragPreview } = useCursorTool({
+  const {
+    handlers: cursorHandlers,
+    resizePreview,
+    doorPreview: doorDragPreview,
+    stairsPreview: stairsDragPreview,
+  } = useCursorTool({
     canvasRef,
     viewportRef,
     store,
@@ -230,12 +235,24 @@ export function CanvasView({
           : undefined
       const selectedDoor =
         selected.type === 'door' ? model.doors.find((entry) => entry.id === selected.id) : undefined
-      if (selectedStairs) drawStairsSelection(ctx, selectedStairs.polygon, viewport)
+      if (selectedStairs) {
+        // Во время перетаскивания точки контур/хендлы идут по превью.
+        const polygon =
+          stairsDragPreview !== null && stairsDragPreview.id === selectedStairs.id
+            ? stairsDragPreview.polygon
+            : selectedStairs.polygon
+        drawStairsSelection(ctx, polygon, viewport)
+      }
       if (selectedObject) {
         // Во время ресайза рамка/хендлы идут по превью, а не по модели.
         const frame =
           resizePreview !== null
-            ? { ...selectedObject, x: resizePreview.x, y: resizePreview.y, scale: resizePreview.scale }
+            ? {
+                ...selectedObject,
+                x: resizePreview.x,
+                y: resizePreview.y,
+                scale: resizePreview.scale,
+              }
             : selectedObject
         drawObjectSelection(ctx, frame, viewport)
       }
@@ -350,6 +367,7 @@ export function CanvasView({
     selected,
     resizePreview,
     doorDragPreview,
+    stairsDragPreview,
     tileType,
     autoWalls,
     textures,

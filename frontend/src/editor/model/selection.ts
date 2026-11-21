@@ -1,4 +1,6 @@
 import { objectFootprint } from './objects'
+import { stairsControlPoints } from './stairs'
+import type { StairsPolygon } from './stairs'
 import type { MapObject, ObjectScale } from './types'
 import type { Door } from './doors'
 import { doorHitRadius } from './doors'
@@ -153,4 +155,32 @@ export function doorHandleAt(door: Door, world: Point, cellSize: number): DoorHa
   const bodyReach = Math.max(reach, doorHitRadius(cellSize))
   if (pointToSegmentDistance(world, door.a, door.b) <= bodyReach) return 'body'
   return null
+}
+
+/** Управляющая точка лестницы, которую тянет пользователь (этап 34). */
+export type StairsHandle = 'start' | 'base' | 'end'
+
+/**
+ * Что тянет пользователь у лестницы: одна из трёх управляющих точек (`start`,
+ * `base`, `end`) в пределах радиуса хендла; побеждает ближайшая. Иначе null.
+ */
+export function stairsHandleAt(
+  stairs: StairsPolygon,
+  world: Point,
+  cellSize: number,
+): StairsHandle | null {
+  const control = stairsControlPoints(stairs)
+  if (!control) return null
+  const reach = Math.max(HANDLE_HIT_PX, cellSize * 0.25) / cellSize
+  let best: StairsHandle | null = null
+  let bestDistance = Infinity
+  for (const handle of ['start', 'base', 'end'] as const) {
+    const point = control[handle]
+    const candidate = Math.hypot(world.x - point.x, world.y - point.y)
+    if (candidate <= reach && candidate < bestDistance) {
+      bestDistance = candidate
+      best = handle
+    }
+  }
+  return best
 }

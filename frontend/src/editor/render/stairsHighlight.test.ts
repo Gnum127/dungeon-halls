@@ -26,6 +26,15 @@ describe('drawStairsSelection', () => {
     expect(calls.some((c) => c.op === 'closePath')).toBe(true)
     expect(calls.some((c) => c.op === 'stroke' && c.fillStyle === HIGHLIGHT_COLOR)).toBe(true)
     expect(raw.lineWidth).toBe(2)
+
+    // Три управляющие точки (первые три вершины) — квадратные хендлы.
+    const handle = Math.max(5, 32 * 0.16)
+    const handles = calls.filter((c) => c.op === 'fillRect' && c.fillStyle === HIGHLIGHT_COLOR)
+    expect(handles.map((c) => c.args)).toEqual([
+      [32 - handle / 2, 32 - handle / 2, handle, handle],
+      [64 - handle / 2, 32 - handle / 2, handle, handle],
+      [64 - handle / 2, 64 - handle / 2, handle, handle],
+    ])
   })
 
   it('ignores a degenerate polygon', () => {

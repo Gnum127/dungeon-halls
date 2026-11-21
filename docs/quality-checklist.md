@@ -119,7 +119,8 @@
 - [ ] Лестницы: полупрозрачная заливка (`STAIRS_FILL_COLOR`) + контур +
       ступени (`stairsStepSegments`), БЕЗ авто-стен; клики инструмента снапятся
       к характеристическим точкам клеток (этап 27); выделенная лестница —
-      замкнутый контур `HIGHLIGHT_COLOR` (`drawStairsSelection`)
+      замкнутый контур `HIGHLIGHT_COLOR` + три хендла (`drawStairsSelection`),
+      тянется за `start`/`base`/`end` (`setStairsPolygon`, этап 34)
 - [ ] Culling: видимые регионы/стены по bounding-box, вне viewport не рисуются
 - [ ] Выделение (этап 28): рамка объекта по footprint'у + 4 угловых хендла и
       полоса двери — `render/selectionHighlight.ts`; контур лестницы —

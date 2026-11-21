@@ -42,3 +42,20 @@ export function createStairsPolygon(
   assertValidStairsPolygon(stairs)
   return stairs
 }
+
+/**
+ * Три управляющие точки лестницы (этап 34): база `start`–`base` и дальний угол
+ * `end`; четвёртая вершина контура — зеркало `end`. Порядок вершин гарантирован
+ * `stairsVertices` (start, base, дальняя пара). null — если вершин меньше трёх.
+ */
+export interface StairsControlPoints {
+  readonly start: Point
+  readonly base: Point
+  readonly end: Point
+}
+
+export function stairsControlPoints(stairs: StairsPolygon): StairsControlPoints | null {
+  const [start, base, end] = stairs.polygon
+  if (!start || !base || !end) return null
+  return { start: { ...start }, base: { ...base }, end: { ...end } }
+}

@@ -76,7 +76,9 @@ describe('ToolParams — дверь', () => {
 
     const select = screen.getByRole('combobox', { name: 'Door texture' })
     expect(select).toHaveValue('door-wooden')
+    expect(screen.getAllByRole('option')).toHaveLength(3)
     expect(screen.getByRole('option', { name: 'Wooden' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Iron' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Stone' })).toBeInTheDocument()
     // «Без текстуры» больше нет (этап 33).
     expect(screen.queryByRole('option', { name: /No texture/ })).toBeNull()

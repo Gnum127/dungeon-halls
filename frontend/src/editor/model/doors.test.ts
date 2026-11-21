@@ -91,6 +91,7 @@ describe('doorHitRadius', () => {
 
   it('falls back to a sensible radius for a non-positive cell size', () => {
     expect(doorHitRadius(0)).toBeCloseTo(0.45, 5)
+    expect(doorHitRadius(-8)).toBeCloseTo(0.45, 5)
   })
 })
 

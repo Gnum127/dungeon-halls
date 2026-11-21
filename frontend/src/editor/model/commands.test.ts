@@ -148,6 +148,25 @@ describe('doors', () => {
     expect(model.doors[0].imageId).toBe('door-wooden')
   })
 
+  it('rejects an explicit addDoor imageId that is empty or unknown', () => {
+    expect(() =>
+      applyCommand(makeMap(), {
+        kind: 'addDoor',
+        a: { x: 1, y: 0 },
+        b: { x: 2, y: 0 },
+        imageId: '',
+      }),
+    ).toThrow(/imageId/)
+    expect(() =>
+      applyCommand(makeMap(), {
+        kind: 'addDoor',
+        a: { x: 1, y: 0 },
+        b: { x: 2, y: 0 },
+        imageId: 'nope',
+      }),
+    ).toThrow(/imageId/)
+  })
+
   it('removes a door and throws for an unknown id', () => {
     const model = addDoor(makeMap())
     const id = model.doors[0].id

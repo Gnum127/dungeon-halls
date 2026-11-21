@@ -98,8 +98,8 @@ src/
      привязкой к 0.5 (`isWorldPointInsideMap`; `rectPolygon` — без `+1`).
    - Снап — общий модуль `model/snap.ts`: `characteristicPoints` (9 узлов
      0.5×0.5 при покрытии, 4 угла без), `nearestSnapPoint` и
-     `snapToCellCharacteristics` (стены — с 16.4; двери/лестницы — этапы
-     17/18/27); покрытие — `createCoverageTester` из `model/coverage.ts`
+     `snapToCellCharacteristics` (стены — с 16.4; лестницы — этапы 18/27);
+     двери — `snapToHalfGrid` (этап 33); покрытие — `createCoverageTester` из `model/coverage.ts`
    - Выделение — единый `SelectedEntity` (`model/selection.ts`): объект/дверь/
      лестница или null; в «Курсоре» объект двигают, тянут за угловой хендл
      (`resizeHandleAt`/`resizedFootprint` → `setObjectBounds`, живое превью) и

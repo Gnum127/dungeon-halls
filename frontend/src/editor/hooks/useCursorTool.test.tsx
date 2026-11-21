@@ -126,7 +126,7 @@ describe('useCursorTool', () => {
     expect(dispatch).toHaveBeenCalledWith({ kind: 'moveObject', id: 1, x: 3, y: 2 })
   })
 
-  it('selects a door on click', () => {
+  it('selects a door on a plain click without dispatching', () => {
     const { canvas, onSelect, dispatch } = setup(withDoor())
 
     fireEvent.pointerDown(canvas, {
@@ -135,6 +135,7 @@ describe('useCursorTool', () => {
       clientX: 2.5 * CELL,
       clientY: 2 * CELL,
     })
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 2.5 * CELL, clientY: 2 * CELL })
 
     expect(onSelect).toHaveBeenCalledWith({ type: 'door', id: 'door-1' })
     expect(dispatch).not.toHaveBeenCalled()

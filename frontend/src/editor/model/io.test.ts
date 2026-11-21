@@ -293,6 +293,23 @@ describe('deserializeMap rejects malformed sections', () => {
         ),
       ),
     ).toThrow(/imageId/)
+    expect(() =>
+      deserializeMap(
+        JSON.stringify(
+          withRaw((raw) => ((raw.doors as Record<string, unknown>[])[0].imageId = 'nope')),
+        ),
+      ),
+    ).toThrow(/imageId/)
+  })
+
+  it('round-trips a non-default door variant', () => {
+    const loaded = deserializeMap(
+      JSON.stringify(
+        withRaw((raw) => ((raw.doors as Record<string, unknown>[])[0].imageId = 'door-iron')),
+      ),
+    )
+    expect(loaded.doors[0].imageId).toBe('door-iron')
+    expect(deserializeMap(serializeMap(loaded)).doors[0].imageId).toBe('door-iron')
   })
 
   it('ignores a legacy openAngle field when loading a door', () => {

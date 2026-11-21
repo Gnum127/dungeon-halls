@@ -30,7 +30,7 @@ import { drawRegionWithWalls } from '../tools/regionPreview'
 import { snapToHalfGrid } from '../model/snap'
 import { BASE_CELL_SIZE, zoomAt } from '../render/viewport'
 import type { PanZoomState, Viewport } from '../render/viewport'
-import type { TileTypeName } from '../model/types'
+import type { MapObject, TileTypeName } from '../model/types'
 import type { EditorTool } from '../tools/editorTool'
 import { mergePointerHandlers } from './pointerHandlers'
 import { formatCoords } from './formatCoords'
@@ -183,6 +183,8 @@ export function CanvasView({
   const {
     handlers: cursorHandlers,
     resizePreview,
+    movePreview,
+    rotatePreview,
     doorPreview: doorDragPreview,
     stairsPreview: stairsDragPreview,
   } = useCursorTool({
@@ -222,7 +224,39 @@ export function CanvasView({
     if (!ctx) return
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    renderMap(ctx, model, viewport, textures)
+
+    // Превью перемещения/ресайза/поворота подменяет выделенный объект в модели
+    // для рендера — картинка следует за курсором (этапы 35.1–35.3).
+    let renderModel = model
+    if (selected?.type === 'object') {
+      const object = model.objects.find((entry) => entry.id === selected.id)
+      if (object) {
+        const patch: {
+          x?: number
+          y?: number
+          scale?: MapObject['scale']
+          rotation?: number
+        } = {}
+        if (resizePreview !== null) {
+          patch.x = resizePreview.x
+          patch.y = resizePreview.y
+          patch.scale = resizePreview.scale
+        } else if (movePreview !== null) {
+          patch.x = movePreview.x
+          patch.y = movePreview.y
+        }
+        if (rotatePreview !== null) patch.rotation = rotatePreview
+        if (Object.keys(patch).length > 0) {
+          renderModel = {
+            ...model,
+            objects: model.objects.map((entry) =>
+              entry.id === object.id ? { ...entry, ...patch } : entry,
+            ),
+          }
+        }
+      }
+    }
+    renderMap(ctx, renderModel, viewport, textures)
 
     if (selected) {
       const selectedStairs =
@@ -244,7 +278,7 @@ export function CanvasView({
         drawStairsSelection(ctx, polygon, viewport)
       }
       if (selectedObject) {
-        // Во время ресайза рамка/хендлы идут по превью, а не по модели.
+        // Во время ресайза/перемещения рамка/хендлы идут по превью.
         const frame =
           resizePreview !== null
             ? {
@@ -253,7 +287,9 @@ export function CanvasView({
                 y: resizePreview.y,
                 scale: resizePreview.scale,
               }
-            : selectedObject
+            : movePreview !== null
+              ? { ...selectedObject, x: movePreview.x, y: movePreview.y }
+              : selectedObject
         drawObjectSelection(ctx, frame, viewport)
       }
       if (selectedDoor) {
@@ -366,6 +402,8 @@ export function CanvasView({
     stairsPreview,
     selected,
     resizePreview,
+    movePreview,
+    rotatePreview,
     doorDragPreview,
     stairsDragPreview,
     tileType,

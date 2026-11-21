@@ -70,6 +70,23 @@ export function resizeHandleAt(
   return null
 }
 
+/** Отступ хендла поворота над объектом в экранных пикселях (этап 35). */
+const ROTATION_HANDLE_OFFSET_PX = 20
+
+/** Мировая точка хендла поворота: центр верхней грани, отступ вверх. */
+export function rotationHandlePoint(object: MapObject, cellSize: number): Point {
+  const { x, y, w } = footprintRect(object)
+  return { x: x + w / 2, y: y - ROTATION_HANDLE_OFFSET_PX / cellSize }
+}
+
+/** Попадает ли мировая точка по хендлу поворота выделенного объекта. */
+export function rotationHandleAt(object: MapObject, world: Point, cellSize: number): boolean {
+  if (!(cellSize > 0)) return false
+  const point = rotationHandlePoint(object, cellSize)
+  const reach = Math.max(HANDLE_HIT_PX, cellSize * 0.25) / cellSize
+  return Math.hypot(world.x - point.x, world.y - point.y) <= reach
+}
+
 /** Новый footprint объекта: origin + размер (клетки). */
 export interface ObjectBounds {
   readonly x: number
@@ -77,66 +94,52 @@ export interface ObjectBounds {
   readonly scale: ObjectScale
 }
 
-/** Границы сетки для клампа ресайза (origin не должен выйти за поле). */
-export interface ResizeGridBounds {
-  readonly width: number
-  readonly height: number
-}
+/** Минимальный размер объекта при ресайзе (клетки); этап 35 — плавный ресайз. */
+export const MIN_OBJECT_SCALE = 0.25
 
 /**
- * Новый footprint при перетаскивании угла: якорь — ПРОТИВОПОЛОЖНЫЙ угол
- * (тянешь `se` — растёт вправо-вниз, тянешь `nw` — влево-вверх). Границы
- * округляются до целых клеток (origin может быть float — ресайз снапит к
- * сетке), размер всегда целый ≥ 1; origin не уходит в минус и не выходит за
- * поле `bounds` (если задано), а после клампа минимум 1×1 сохраняется движением
- * дальней грани.
+ * Новый footprint при перетаскивании угла (этап 35, плавный float-ресайз):
+ * якорь — ПРОТИВОПОЛОЖНЫЙ угол (тянешь `se` — растёт вправо-вниз, тянешь `nw`
+ * — влево-вверх), движущаяся точка берётся из `world` без округления. Размер
+ * — float и не меньше `MIN_OBJECT_SCALE`; origin не уходит в минус, а правая/
+ * нижняя грань может свисать за поле (как при размещении).
  */
 export function resizedFootprint(
   object: MapObject,
   handle: ResizeHandle,
   world: Point,
-  bounds?: ResizeGridBounds,
 ): ObjectBounds {
   const { x, y, w, h } = footprintRect(object)
-  // Целые клеточные границы текущего footprint'а.
-  const left0 = Math.round(x)
-  const top0 = Math.round(y)
-  const right0 = Math.round(x + w)
-  const bottom0 = Math.round(y + h)
+  const left0 = x
+  const top0 = y
+  const right0 = x + w
+  const bottom0 = y + h
 
   const anchorX = handle === 'nw' || handle === 'sw' ? right0 : left0
   const anchorY = handle === 'nw' || handle === 'ne' ? bottom0 : top0
 
-  const movingX = clampToGrid(Math.round(world.x), bounds?.width)
-  const movingY = clampToGrid(Math.round(world.y), bounds?.height)
-  let left = Math.min(anchorX, movingX)
-  let right = Math.max(anchorX, movingX)
-  let top = Math.min(anchorY, movingY)
-  let bottom = Math.max(anchorY, movingY)
+  let left = Math.min(anchorX, world.x)
+  let right = Math.max(anchorX, world.x)
+  let top = Math.min(anchorY, world.y)
+  let bottom = Math.max(anchorY, world.y)
 
-  // Минимальный размер 1×1: сдвигаем подвижную грань от якоря.
-  if (right - left < 1) {
-    if (movingX >= anchorX) right = left + 1
-    else left = right - 1
+  // Минимальный размер: сдвигаем подвижную грань от якоря.
+  if (right - left < MIN_OBJECT_SCALE) {
+    if (world.x >= anchorX) right = left + MIN_OBJECT_SCALE
+    else left = right - MIN_OBJECT_SCALE
   }
-  if (bottom - top < 1) {
-    if (movingY >= anchorY) bottom = top + 1
-    else top = bottom - 1
+  if (bottom - top < MIN_OBJECT_SCALE) {
+    if (world.y >= anchorY) bottom = top + MIN_OBJECT_SCALE
+    else top = bottom - MIN_OBJECT_SCALE
   }
 
-  // Origin не уходит в минус; размер восстанавливаем до 1×1 после клампа.
+  // Origin не уходит в минус; размер восстанавливаем после клампа.
   left = Math.max(0, left)
   top = Math.max(0, top)
-  right = Math.max(right, left + 1)
-  bottom = Math.max(bottom, top + 1)
+  right = Math.max(right, left + MIN_OBJECT_SCALE)
+  bottom = Math.max(bottom, top + MIN_OBJECT_SCALE)
 
   return { x: left, y: top, scale: { w: right - left, h: bottom - top } }
-}
-
-/** Целое значение координаты в диапазоне [0, size-1] (если задан размер). */
-function clampToGrid(value: number, size: number | undefined): number {
-  if (size === undefined) return value
-  return Math.min(Math.max(value, 0), Math.max(0, size - 1))
 }
 
 /** Конец двери (`a`/`b`) или её тело — цель перетаскивания (этап 33). */

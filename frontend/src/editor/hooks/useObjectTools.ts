@@ -48,7 +48,6 @@ export function useObjectTools(options: ObjectToolsOptions): {
       x: anchor.x,
       y: anchor.y,
       kindId: tool.kindId,
-      rotation: tool.rotation,
       scale: tool.scale,
       imageId: tool.imageId,
     })

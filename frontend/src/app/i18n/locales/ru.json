@@ -33,7 +33,6 @@
       "autoWalls": "Авто-стены",
       "doorTexture": "Текстура двери",
       "texture": "Текстура",
-      "objectRotation": "Поворот",
       "selectedObject": "Выделен объект",
       "selectedDoor": "Выделена дверь",
       "cursorHint": "Клик — выделить, перетаскивание — переместить, Delete — удалить",

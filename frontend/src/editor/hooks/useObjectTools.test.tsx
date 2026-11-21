@@ -15,7 +15,6 @@ const ROWS = 8
 const TOOL: Extract<EditorTool, { type: 'object' }> = {
   type: 'object',
   kindId: 'torch',
-  rotation: 0,
   scale: { w: 1, h: 1 },
   imageId: 'torch-wall',
 }
@@ -87,7 +86,6 @@ describe('useObjectTools', () => {
       x: 1.3,
       y: 2.7,
       kindId: 'torch',
-      rotation: 0,
       scale: { w: 1, h: 1 },
       imageId: 'torch-wall',
     })

@@ -193,7 +193,7 @@ function parseObjects(value: unknown): MapObject[] {
 
     let parsedRotation: ObjectRotation | undefined
     if (rotation !== undefined) {
-      if (rotation !== 0 && rotation !== 90 && rotation !== 180 && rotation !== 270) {
+      if (!isFiniteNumber(rotation)) {
         throw new MapLoadError(`Invalid object rotation: ${String(rotation)}`)
       }
       parsedRotation = rotation
@@ -205,8 +205,8 @@ function parseObjects(value: unknown): MapObject[] {
         throw new MapLoadError('Object scale must be an object { w, h }')
       }
       const { w, h } = scale as Record<string, unknown>
-      if (!Number.isInteger(w) || (w as number) < 1 || !Number.isInteger(h) || (h as number) < 1) {
-        throw new MapLoadError('Object scale must be integers >= 1')
+      if (!isFiniteNumber(w) || (w as number) <= 0 || !isFiniteNumber(h) || (h as number) <= 0) {
+        throw new MapLoadError('Object scale must be finite numbers > 0')
       }
       parsedScale = { w: w as number, h: h as number }
     }

@@ -1,5 +1,5 @@
 import { HIGHLIGHT_COLOR, HIGHLIGHT_FILL_COLOR } from './colors'
-import { resizeHandlePoints } from '../model/selection'
+import { resizeHandlePoints, rotationHandlePoint } from '../model/selection'
 import type { MapModel } from '../model/types'
 import type { Viewport } from './viewport'
 
@@ -36,6 +36,22 @@ export function drawObjectSelection(
     const hy = point.y * cellSize - offsetY
     ctx.fillRect(hx - handle / 2, hy - handle / 2, handle, handle)
   }
+
+  // Хендл поворота над объектом: кружок на ножке от центра верхней грани.
+  const rotation = rotationHandlePoint(object, cellSize)
+  const rx = rotation.x * cellSize - offsetX
+  const ry = rotation.y * cellSize - offsetY
+  ctx.beginPath()
+  ctx.moveTo(x + w / 2, y)
+  ctx.lineTo(rx, ry)
+  ctx.strokeStyle = HIGHLIGHT_COLOR
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.arc(rx, ry, handle / 2 + 1, 0, Math.PI * 2)
+  ctx.fillStyle = HIGHLIGHT_FILL_COLOR
+  ctx.fill()
+  ctx.strokeStyle = HIGHLIGHT_COLOR
+  ctx.stroke()
   ctx.restore()
 }
 

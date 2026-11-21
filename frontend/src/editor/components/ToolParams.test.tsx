@@ -19,7 +19,6 @@ function renderParams(overrides: Partial<ToolParamsProps> = {}) {
     onAutoWallsChange: vi.fn(),
     onDoorImageChange: vi.fn(),
     onObjectImageChange: vi.fn(),
-    onObjectRotationChange: vi.fn(),
     ...overrides,
   }
   render(<ToolParams {...props} />)
@@ -118,10 +117,8 @@ describe('ToolParams — выделение (этап 32)', () => {
     expect(screen.queryByRole('option', { name: 'Default' })).toBeNull()
     expect(screen.queryByRole('option', { name: 'No texture' })).toBeNull()
     expect(screen.queryByRole('combobox', { name: 'Size' })).toBeNull()
-
-    const rotation = screen.getByRole('combobox', { name: 'Rotation' })
-    fireEvent.change(rotation, { target: { value: '90' } })
-    expect(props.onObjectRotationChange).toHaveBeenCalledWith(90)
+    // Поля поворота больше нет (поворот — хендлом, этап 35.3).
+    expect(screen.queryByRole('combobox', { name: 'Rotation' })).toBeNull()
   })
 
   it('shows a single-variant object as a label without a select', () => {
@@ -132,8 +129,6 @@ describe('ToolParams — выделение (этап 32)', () => {
 
     expect(screen.queryByRole('combobox', { name: 'Texture' })).toBeNull()
     expect(screen.getByText('Vertical')).toBeInTheDocument()
-    // Поворот всё ещё доступен.
-    expect(screen.getByRole('combobox', { name: 'Rotation' })).toBeInTheDocument()
   })
 
   it('shows only the door texture picker for the selected door', () => {

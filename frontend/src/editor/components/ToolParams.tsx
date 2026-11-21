@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import type { MapObject, ObjectRotation, TileTypeName } from '../model/types'
+import type { MapObject, TileTypeName } from '../model/types'
 import type { Door } from '../model/doors'
 import { DOOR_CATALOG } from '../model/doorCatalog'
 import { OBJECT_KIND_ENTRIES } from '../model/objects'
@@ -10,8 +10,6 @@ import styles from './ToolParams.module.css'
 
 export const MAX_POLYGON_VERTICES = 12
 export const MIN_POLYGON_VERTICES = 3
-
-const ROTATIONS: readonly ObjectRotation[] = [0, 90, 180, 270]
 
 export interface ToolParamsProps {
   tool: EditorTool
@@ -29,7 +27,6 @@ export interface ToolParamsProps {
   onAutoWallsChange: (value: boolean) => void
   onDoorImageChange: (imageId: string) => void
   onObjectImageChange: (imageId: string) => void
-  onObjectRotationChange: (rotation: ObjectRotation) => void
 }
 
 function kindVariants(kindId: string) {
@@ -73,21 +70,6 @@ export function ToolParams(props: ToolParamsProps) {
                 </select>
               </label>
             ) : null}
-            <label className={styles.field}>
-              <span>{t('editor.toolParams.objectRotation')}</span>
-              <select
-                value={String(object.rotation ?? 0)}
-                onChange={(event) =>
-                  props.onObjectRotationChange(Number(event.target.value) as ObjectRotation)
-                }
-              >
-                {ROTATIONS.map((rotation) => (
-                  <option key={rotation} value={rotation}>
-                    {rotation}°
-                  </option>
-                ))}
-              </select>
-            </label>
           </>
         )}
         {props.selectedDoor && (

@@ -26,9 +26,6 @@ export function drawGhostPreview(
 
   ctx.save()
   ctx.translate(cx, cy)
-  if (tool.rotation !== 0) {
-    ctx.rotate((tool.rotation * Math.PI) / 180)
-  }
 
   const fill = isKnownKind(tool.kindId) ? OBJECT_COLORS[tool.kindId] : FALLBACK_OBJECT_COLOR
   ctx.fillStyle = fill

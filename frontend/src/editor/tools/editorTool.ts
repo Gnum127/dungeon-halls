@@ -1,5 +1,5 @@
 import type { ObjectKindId } from '../model/objects'
-import type { ObjectRotation, ObjectScale, TileTypeName } from '../model/types'
+import type { ObjectScale, TileTypeName } from '../model/types'
 
 /**
  * Активный инструмент редактора. Выбирается на нижней панели (курсор,
@@ -14,7 +14,6 @@ export type EditorTool =
   | {
       readonly type: 'object'
       readonly kindId: ObjectKindId
-      readonly rotation: ObjectRotation
       readonly scale: ObjectScale
       /** Выбранный вариант отображения для будущих размещений (этап 32). */
       readonly imageId: string

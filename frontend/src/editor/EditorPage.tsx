@@ -150,7 +150,6 @@ export function EditorPage() {
     setTool({
       type: 'object',
       kindId,
-      rotation: 0,
       scale: defaultScaleForKind(kindId),
       imageId,
     })
@@ -207,11 +206,6 @@ export function EditorPage() {
               onAutoWallsChange={toggleAutoWalls}
               onDoorImageChange={changeDoorImage}
               onObjectImageChange={changeObjectImage}
-              onObjectRotationChange={(rotation) => {
-                if (selectedObject) {
-                  store.dispatch({ kind: 'setObjectRotation', id: selectedObject.id, rotation })
-                }
-              }}
             />
           </SectionPanel>
         )

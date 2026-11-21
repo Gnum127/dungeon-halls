@@ -3,7 +3,7 @@ import { applyCommand } from './commands'
 import { createEmptyMap } from './createEmptyMap'
 import { createTerrainRegion } from './regions'
 import { createWallSegment } from './wallSegments'
-import type { MapModel, ObjectRotation } from './types'
+import type { MapModel } from './types'
 
 const SQUARE = [
   { x: 0, y: 0 },
@@ -531,8 +531,12 @@ describe('setObject* commands (этап 28)', () => {
     expect(() =>
       applyCommand(model, { kind: 'setObjectScale', id, scale: { w: 0, h: 1 } }),
     ).toThrow(/scale/)
+    // Свободный угол (этап 35.3): 45° допустим, невалидно только NaN/Infinity.
+    expect(
+      applyCommand(model, { kind: 'setObjectRotation', id, rotation: 45 }).objects[0].rotation,
+    ).toBe(45)
     expect(() =>
-      applyCommand(model, { kind: 'setObjectRotation', id, rotation: 45 as ObjectRotation }),
+      applyCommand(model, { kind: 'setObjectRotation', id, rotation: Number.NaN }),
     ).toThrow(/rotation/)
     expect(() =>
       applyCommand(model, { kind: 'setObjectImage', id: 99, imageId: 'table-round' }),

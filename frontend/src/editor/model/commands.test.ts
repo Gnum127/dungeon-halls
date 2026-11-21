@@ -207,6 +207,38 @@ describe('stairs', () => {
       }),
     ).toThrow(RangeError)
   })
+
+  it('replaces the polygon via setStairsPolygon and no-ops on the same value', () => {
+    const model = applyCommand(makeMap(), { kind: 'addStairs', polygon: squareStairs })
+    const id = model.stairs[0].id
+    const moved = [
+      { x: 1.5, y: 1 },
+      { x: 3.5, y: 1 },
+      { x: 3.5, y: 2 },
+      { x: 1.5, y: 2 },
+    ]
+    const next = applyCommand(model, { kind: 'setStairsPolygon', id, polygon: moved })
+    expect(next.stairs[0].polygon).toEqual(moved)
+    expect(applyCommand(next, { kind: 'setStairsPolygon', id, polygon: moved })).toBe(next)
+  })
+
+  it('rejects setStairsPolygon for an unknown id or a degenerate polygon', () => {
+    const model = applyCommand(makeMap(), { kind: 'addStairs', polygon: squareStairs })
+    const id = model.stairs[0].id
+    expect(() =>
+      applyCommand(model, { kind: 'setStairsPolygon', id: 'missing', polygon: squareStairs }),
+    ).toThrow(/not found/)
+    expect(() =>
+      applyCommand(model, {
+        kind: 'setStairsPolygon',
+        id,
+        polygon: [
+          { x: 0, y: 0 },
+          { x: 1, y: 1 },
+        ],
+      }),
+    ).toThrow(RangeError)
+  })
 })
 
 describe('objects', () => {

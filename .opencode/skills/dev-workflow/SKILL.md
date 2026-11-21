@@ -138,13 +138,16 @@ npm run build      # сборка + проверка типов tsc
   (`setDoorPoints`, живое превью); хит-тест — `doorHitRadius(cellSize)` от
   толщины полотна (`DOOR_THICKNESS_FRACTION` в `model/doors`); текстура —
   `objectTextures[imageId]` → жирная линия.
-- **Лестницы (v6, этап 27)**: `StairsPolygon { id, polygon }` — полупрозрачная
+- **Лестницы (v6, этапы 27/34)**: `StairsPolygon { id, polygon }` — полупрозрачная
   заливка (`STAIRS_FILL_COLOR`) + контур + авто-стен нет; ступени —
   `stairsStepSegments` (перпендикулярно оси), общие для canvas и SVG/PDF.
   Инструмент в 3 клика (`stairsVertices`: 4-я вершина — зеркало относительно
   серединного перпендикуляра к базе), все клики/курсор — `snapToCellCharacteristics`;
   клетка при построении не подсвечивается (только точки снапа); клик выделяет
-  (`stairsHitTest`), Delete/правый клик удаляет.
+  (`stairsHitTest`), Delete/правый клик удаляет; этап 34 — выделенная лестница
+  показывает три хендла (`stairsControlPoints`) и в «Курсоре» тянется за
+  `start`/`base`/`end` со снапом 0.5 (`stairsHandleAt` → `setStairsPolygon`,
+  живое превью).
 - **Объекты / выделение (этап 28)**: `MapObject.imageId` — изображение
   экземпляра; этап 32: всегда конкретный вариант вида (`variants: { imageId,
   labelKey }[]`), без `null`/`undefined`;

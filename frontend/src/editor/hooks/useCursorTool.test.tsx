@@ -6,6 +6,7 @@ import type { Command } from '../model/commands'
 import type { MapModel } from '../model/types'
 import type { Viewport } from '../render/viewport'
 import type { SelectedEntity } from '../model/selection'
+import { stairsVertices } from '../tools/stairsPlacement'
 import { useCursorTool } from './useCursorTool'
 
 const CELL = 32
@@ -23,6 +24,36 @@ function withDoor(): MapModel {
   return {
     ...createEmptyMap(COLS, ROWS),
     doors: [{ id: 'door-1', a: { x: 2, y: 2 }, b: { x: 3, y: 2 }, imageId: 'door-wooden' }],
+  }
+}
+
+function withStairs(): MapModel {
+  return {
+    ...createEmptyMap(COLS, ROWS),
+    stairs: [
+      {
+        id: 'stairs-1',
+        polygon: [
+          { x: 1, y: 1 },
+          { x: 3, y: 1 },
+          { x: 3, y: 2 },
+          { x: 1, y: 2 },
+        ],
+      },
+    ],
+  }
+}
+
+/** Лестница с НАКЛОННОЙ базой: зеркальная вершина (индекс 2) вне сетки 0.5. */
+function withSlantedStairs(): MapModel {
+  return {
+    ...createEmptyMap(COLS, ROWS),
+    stairs: [
+      {
+        id: 'stairs-1',
+        polygon: stairsVertices({ x: 0, y: 0 }, { x: 0.5, y: 1.5 }, { x: 1, y: 0 }),
+      },
+    ],
   }
 }
 
@@ -44,7 +75,7 @@ function Harness({ model, selected, active = true, onSelect, dispatch, onPreview
     offsetX: 0,
     offsetY: 0,
   })
-  const { handlers, resizePreview } = useCursorTool({
+  const { handlers, resizePreview, stairsPreview } = useCursorTool({
     canvasRef,
     viewportRef,
     store: { dispatch },
@@ -56,6 +87,9 @@ function Harness({ model, selected, active = true, onSelect, dispatch, onPreview
   useEffect(() => {
     onPreview?.(resizePreview)
   }, [resizePreview, onPreview])
+  useEffect(() => {
+    onPreview?.(stairsPreview)
+  }, [stairsPreview, onPreview])
   return <canvas ref={canvasRef} data-testid="canvas" {...handlers} />
 }
 
@@ -210,6 +244,152 @@ describe('useCursorTool', () => {
     fireEvent.keyDown(window, { key: 'Delete' })
 
     expect(dispatch).toHaveBeenCalledWith({ kind: 'removeDoor', id: 'door-1' })
+  })
+
+  it('selects a stairs on a plain click without dispatching', () => {
+    const { canvas, onSelect, dispatch } = setup(withStairs())
+
+    fireEvent.pointerDown(canvas, {
+      button: 0,
+      pointerId: 1,
+      clientX: 2 * CELL,
+      clientY: 1.5 * CELL,
+    })
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 2 * CELL, clientY: 1.5 * CELL })
+
+    expect(onSelect).toHaveBeenCalledWith({ type: 'stairs', id: 'stairs-1' })
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('drags the stairs end control point and commits setStairsPolygon', () => {
+    const { canvas, dispatch } = setup(withStairs(), { type: 'stairs', id: 'stairs-1' })
+
+    // Тянем дальний угол `end` (3,2) к (4,2); зеркальная вершина пересчитывается.
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 3 * CELL, clientY: 2 * CELL })
+    fireEvent.pointerMove(canvas, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 4 * CELL,
+      clientY: 2 * CELL,
+    })
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 4 * CELL, clientY: 2 * CELL })
+
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect(dispatch).toHaveBeenCalledWith({
+      kind: 'setStairsPolygon',
+      id: 'stairs-1',
+      polygon: [
+        { x: 1, y: 1 },
+        { x: 3, y: 1 },
+        { x: 4, y: 2 },
+        { x: 0, y: 2 },
+      ],
+    })
+  })
+
+  it('drags the stairs base control point, keeping the other endpoints fixed', () => {
+    const { canvas, dispatch } = setup(withStairs(), { type: 'stairs', id: 'stairs-1' })
+
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 3 * CELL, clientY: 1 * CELL })
+    fireEvent.pointerMove(canvas, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 3.5 * CELL,
+      clientY: 1 * CELL,
+    })
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 3.5 * CELL, clientY: 1 * CELL })
+
+    expect(dispatch).toHaveBeenCalledWith({
+      kind: 'setStairsPolygon',
+      id: 'stairs-1',
+      polygon: [
+        { x: 1, y: 1 },
+        { x: 3.5, y: 1 },
+        { x: 3, y: 2 },
+        { x: 1.5, y: 2 },
+      ],
+    })
+  })
+
+  it('shows a live stairs preview while dragging a control point', () => {
+    const previews: unknown[] = []
+    const { canvas } = setup(withStairs(), { type: 'stairs', id: 'stairs-1' }, true, (preview) =>
+      previews.push(preview),
+    )
+
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 3 * CELL, clientY: 2 * CELL })
+    fireEvent.pointerMove(canvas, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 4 * CELL,
+      clientY: 2 * CELL,
+    })
+
+    expect(previews.at(-1)).toEqual({
+      id: 'stairs-1',
+      polygon: [
+        { x: 1, y: 1 },
+        { x: 3, y: 1 },
+        { x: 4, y: 2 },
+        { x: 0, y: 2 },
+      ],
+    })
+  })
+
+  it('does not commit a stairs drag that leaves the shape unchanged', () => {
+    const { canvas, dispatch } = setup(withStairs(), { type: 'stairs', id: 'stairs-1' })
+
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 3 * CELL, clientY: 2 * CELL })
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 3 * CELL, clientY: 2 * CELL })
+
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('removes the selected stairs with Delete', () => {
+    const { dispatch } = setup(withStairs(), { type: 'stairs', id: 'stairs-1' })
+
+    fireEvent.keyDown(window, { key: 'Delete' })
+
+    expect(dispatch).toHaveBeenCalledWith({ kind: 'removeStairs', id: 'stairs-1' })
+  })
+
+  it('does not commit a stairs drag when the grabbed point snaps back (off-grid mirror)', () => {
+    // Наклонная база: зеркало (индекс 2) вне сетки. Тянем `start` (0,0) в
+    // пределах той же полуклетки — снап возвращает (0,0), модель не меняется.
+    const { canvas, dispatch } = setup(withSlantedStairs(), { type: 'stairs', id: 'stairs-1' })
+
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 0, clientY: 0 })
+    fireEvent.pointerMove(canvas, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0.1 * CELL,
+      clientY: 0.1 * CELL,
+    })
+    fireEvent.pointerUp(canvas, {
+      pointerId: 1,
+      clientX: 0.1 * CELL,
+      clientY: 0.1 * CELL,
+    })
+
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('keeps the non-dragged stairs control points fixed when dragging start', () => {
+    const model = withSlantedStairs()
+    const original = model.stairs[0].polygon
+    const { canvas, dispatch } = setup(model, { type: 'stairs', id: 'stairs-1' })
+
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 0, clientY: 0 })
+    fireEvent.pointerMove(canvas, { pointerId: 1, buttons: 1, clientX: 0, clientY: 1 * CELL })
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 0, clientY: 1 * CELL })
+
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    const command = dispatch.mock.calls[0][0] as Extract<Command, { kind: 'setStairsPolygon' }>
+    expect(command.kind).toBe('setStairsPolygon')
+    expect(command.polygon[0]).toEqual({ x: 0, y: 1 })
+    // base и end — фиксированные управляющие точки: не пере-снапятся.
+    expect(command.polygon[1]).toEqual(original[1])
+    expect(command.polygon[2]).toEqual(original[2])
   })
 
   it('resizes the selected object by dragging a corner handle', () => {

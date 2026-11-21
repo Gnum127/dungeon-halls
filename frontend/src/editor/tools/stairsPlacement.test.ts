@@ -4,6 +4,7 @@ import {
   MIN_STAIRS_BASE,
   MIN_STAIRS_DEPTH,
   stairsVertices,
+  stairsVerticesRaw,
 } from './stairsPlacement'
 import { createStairsPolygon } from '../model/stairs'
 
@@ -52,6 +53,24 @@ describe('stairsVertices', () => {
       { x: 2, y: 3.5 },
       { x: 0.5, y: 3.5 },
     ])
+  })
+})
+
+describe('stairsVerticesRaw', () => {
+  it('does not snap its inputs (fixed control points stay put)', () => {
+    const vertices = stairsVerticesRaw({ x: 0, y: 0 }, { x: 0.5, y: 1.5 }, { x: 1.3, y: 0.9 })
+    expect(vertices[0]).toEqual({ x: 0, y: 0 })
+    expect(vertices[1]).toEqual({ x: 0.5, y: 1.5 })
+    expect(vertices[2]).toEqual({ x: 1.3, y: 0.9 })
+    // Зеркало посчитано из off-grid точки: (1, 0).
+    expect(vertices[3].x).toBeCloseTo(1)
+    expect(vertices[3].y).toBeCloseTo(0)
+  })
+
+  it('matches stairsVertices when the inputs are already on the half grid', () => {
+    const snapped = stairsVertices({ x: 1, y: 1 }, { x: 3, y: 1 }, { x: 4, y: 2 })
+    const raw = stairsVerticesRaw({ x: 1, y: 1 }, { x: 3, y: 1 }, { x: 4, y: 2 })
+    expect(raw).toEqual(snapped)
   })
 })
 

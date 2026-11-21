@@ -69,6 +69,11 @@ export type Command =
   | { readonly kind: 'addStairs'; readonly polygon: readonly Point[] }
   | { readonly kind: 'removeStairs'; readonly id: string }
   | {
+      readonly kind: 'setStairsPolygon'
+      readonly id: string
+      readonly polygon: readonly Point[]
+    }
+  | {
       readonly kind: 'addObject'
       readonly x: number
       readonly y: number
@@ -406,6 +411,18 @@ function removeStairs(model: MapModel, id: string): MapModel {
   return { ...model, stairs: next }
 }
 
+/** Перетаскивание управляющей точки лестницы: заменяет контур одной командой. */
+function setStairsPolygon(model: MapModel, id: string, polygon: readonly Point[]): MapModel {
+  const stairs = model.stairs.find((entry) => entry.id === id)
+  if (!stairs) {
+    throw new RangeError(`Stairs ${id} not found`)
+  }
+  const next: StairsPolygon = { id, polygon: polygon.map((p) => ({ x: p.x, y: p.y })) }
+  assertValidStairsPolygon(next)
+  if (deepEqual(stairs, next)) return model
+  return { ...model, stairs: model.stairs.map((entry) => (entry.id === id ? next : entry)) }
+}
+
 function addObject(
   model: MapModel,
   x: number,
@@ -598,6 +615,8 @@ export function applyCommand(model: MapModel, command: Command): MapModel {
       return addStairs(model, command.polygon)
     case 'removeStairs':
       return removeStairs(model, command.id)
+    case 'setStairsPolygon':
+      return setStairsPolygon(model, command.id, command.polygon)
     case 'addObject':
       return addObject(
         model,

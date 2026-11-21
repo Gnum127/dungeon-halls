@@ -5,11 +5,21 @@ import { isEditableTarget } from '../dom/isEditableTarget'
 import type { Command } from '../model/commands'
 import { findObjectById } from '../model/objects'
 import { doorHitRadius, findDoorById } from '../model/doors'
-import { doorHandleAt, resizeHandleAt, resizedFootprint } from '../model/selection'
-import type { DoorHandle, ObjectBounds, ResizeHandle, SelectedEntity } from '../model/selection'
+import { stairsControlPoints } from '../model/stairs'
+import type { StairsControlPoints } from '../model/stairs'
+import { doorHandleAt, resizeHandleAt, resizedFootprint, stairsHandleAt } from '../model/selection'
+import type {
+  DoorHandle,
+  ObjectBounds,
+  ResizeHandle,
+  SelectedEntity,
+  StairsHandle,
+} from '../model/selection'
 import { snapToHalfGrid } from '../model/snap'
 import type { MapModel } from '../model/types'
 import { doorHitTest } from '../tools/doorHitTest'
+import { stairsHitTest } from '../tools/stairsHitTest'
+import { isValidStairsShape, stairsVerticesRaw } from '../tools/stairsPlacement'
 import { topmostObjectAt } from '../tools/objects'
 import type { Viewport } from '../render/viewport'
 import { useWorldPointFromEvent } from './useCellFromEvent'
@@ -59,7 +69,18 @@ interface DoorDragState {
   nextB: Point
 }
 
-type DragState = MoveState | ResizeState | DoorDragState
+interface StairsDragState {
+  readonly mode: 'stairs'
+  pointerId: number
+  stairsId: string
+  handle: StairsHandle
+  /** Управляющие точки на старте — для проверки «точка не сдвинулась». */
+  startControl: StairsControlPoints
+  control: StairsControlPoints
+  nextPolygon: readonly Point[]
+}
+
+type DragState = MoveState | ResizeState | DoorDragState | StairsDragState
 
 /** Превью перетаскивания двери (живое, до отпускания кнопки). */
 export interface DoorDragPreview {
@@ -68,15 +89,22 @@ export interface DoorDragPreview {
   readonly b: Point
 }
 
+/** Превью перетаскивания управляющей точки лестницы (этап 34). */
+export interface StairsDragPreview {
+  readonly id: string
+  readonly polygon: readonly Point[]
+}
+
 const LEFT_BUTTON = 0
 
 /**
- * Инструмент «Курсор» (этап 28): клик выделяет объект/дверь (мимо — снимает
- * выделение), перетаскивание перемещает объект в float-координатах (одно
- * перетаскивание = одна команда), Shift снапит к полуклетке; за угловой хендл
- * выделенного объекта — ресайз с живым превью (`setObjectBounds` на отпускании);
- * дверь тянется за концы `a`/`b` или тело (`setDoorPoints`, этап 33);
- * Delete/Backspace удаляет выделенное (объект или дверь).
+ * Инструмент «Курсор» (этап 28): клик выделяет объект/дверь/лестницу (мимо —
+ * снимает выделение), перетаскивание перемещает объект в float-координатах
+ * (одно перетаскивание = одна команда), Shift снапит к полуклетке; за угловой
+ * хендл выделенного объекта — ресайз с живым превью (`setObjectBounds` на
+ * отпускании); дверь тянется за концы `a`/`b` или тело (`setDoorPoints`,
+ * этап 33); лестница — за три управляющие точки (`setStairsPolygon`, этап 34);
+ * Delete/Backspace удаляет выделенное (объект/дверь/лестницу).
  */
 export function useCursorTool(options: CursorToolOptions): {
   handlers: {
@@ -89,11 +117,14 @@ export function useCursorTool(options: CursorToolOptions): {
   resizePreview: ObjectBounds | null
   /** Превью перетаскивания двери: рисуется по этим точкам до отпускания. */
   doorPreview: DoorDragPreview | null
+  /** Превью перетаскивания точки лестницы: контур/хендлы по этим вершинам. */
+  stairsPreview: StairsDragPreview | null
 } {
   const { canvasRef, viewportRef, store, model, active, selected, onSelect } = options
   const dragRef = useRef<DragState | null>(null)
   const [resizePreview, setResizePreview] = useState<ObjectBounds | null>(null)
   const [doorPreview, setDoorPreview] = useState<DoorDragPreview | null>(null)
+  const [stairsPreview, setStairsPreview] = useState<StairsDragPreview | null>(null)
 
   const worldPointFromEvent = useWorldPointFromEvent(canvasRef, viewportRef)
 
@@ -107,6 +138,8 @@ export function useCursorTool(options: CursorToolOptions): {
 
   const selectedObject =
     selected?.type === 'object' ? findObjectById(model.objects, selected.id) : undefined
+  const selectedStairs =
+    selected?.type === 'stairs' ? model.stairs.find((entry) => entry.id === selected.id) : undefined
 
   function onPointerDown(event: ReactPointerEvent<HTMLCanvasElement>) {
     if (!active || event.button !== LEFT_BUTTON || dragRef.current !== null) return
@@ -116,6 +149,7 @@ export function useCursorTool(options: CursorToolOptions): {
     // Чистим возможные превью, оставшиеся от прошлого инструмента.
     if (resizePreview !== null) setResizePreview(null)
     if (doorPreview !== null) setDoorPreview(null)
+    if (stairsPreview !== null) setStairsPreview(null)
 
     const cellSize = viewportRef.current?.cellSize ?? 0
 
@@ -138,6 +172,27 @@ export function useCursorTool(options: CursorToolOptions): {
           bounds,
         }
         setResizePreview(bounds)
+        return
+      }
+    }
+
+    // Хендл управляющей точки выделенной лестницы — приоритетнее выбора.
+    if (selectedStairs && cellSize > 0) {
+      const handle = stairsHandleAt(selectedStairs, world, cellSize)
+      const control = handle ? stairsControlPoints(selectedStairs) : null
+      if (handle && control) {
+        event.preventDefault()
+        capturePointer(event)
+        dragRef.current = {
+          mode: 'stairs',
+          pointerId: event.pointerId,
+          stairsId: selectedStairs.id,
+          handle,
+          startControl: control,
+          control,
+          nextPolygon: selectedStairs.polygon.map((p) => ({ x: p.x, y: p.y })),
+        }
+        setStairsPreview({ id: selectedStairs.id, polygon: selectedStairs.polygon })
         return
       }
     }
@@ -181,6 +236,13 @@ export function useCursorTool(options: CursorToolOptions): {
         nextB: { ...door.b },
       }
       setDoorPreview({ id: door.id, a: door.a, b: door.b })
+      return
+    }
+
+    const stairsId = stairsHitTest(world, model.stairs)
+    if (stairsId) {
+      event.preventDefault()
+      onSelect({ type: 'stairs', id: stairsId })
       return
     }
 
@@ -234,6 +296,23 @@ export function useCursorTool(options: CursorToolOptions): {
       return
     }
 
+    if (drag.mode === 'stairs') {
+      const snapped = snapToHalfGrid(world)
+      const control: StairsControlPoints = {
+        start: drag.handle === 'start' ? snapped : drag.control.start,
+        base: drag.handle === 'base' ? snapped : drag.control.base,
+        end: drag.handle === 'end' ? snapped : drag.control.end,
+      }
+      const vertices = stairsVerticesRaw(control.start, control.base, control.end)
+      // Вырожденную форму не показываем/не коммитим — держим последнее валидное.
+      if (isValidStairsShape(vertices)) {
+        drag.control = control
+        drag.nextPolygon = vertices
+        setStairsPreview({ id: drag.stairsId, polygon: vertices })
+      }
+      return
+    }
+
     let nextX = drag.objectStartX + (world.x - drag.pointerStartX)
     let nextY = drag.objectStartY + (world.y - drag.pointerStartY)
     if (event.shiftKey) {
@@ -255,6 +334,7 @@ export function useCursorTool(options: CursorToolOptions): {
     dragRef.current = null
     setResizePreview(null)
     setDoorPreview(null)
+    setStairsPreview(null)
   }
 
   function finishDrag() {
@@ -262,7 +342,21 @@ export function useCursorTool(options: CursorToolOptions): {
     dragRef.current = null
     setResizePreview(null)
     setDoorPreview(null)
+    setStairsPreview(null)
     if (!drag) return
+
+    if (drag.mode === 'stairs') {
+      // Лестницу могли удалить во время drag — невалидную команду не отправляем.
+      if (!model.stairs.some((entry) => entry.id === drag.stairsId)) return
+      // Точка не сдвинулась (снап вернул её же) — команду не отправляем. Сверяем
+      // саму точку: пересборка контура даёт float-эпсилон и ломает сравнение.
+      const startPoint = drag.startControl[drag.handle]
+      const endPoint = drag.control[drag.handle]
+      if (startPoint.x === endPoint.x && startPoint.y === endPoint.y) return
+      if (!isValidStairsShape(drag.nextPolygon)) return
+      store.dispatch({ kind: 'setStairsPolygon', id: drag.stairsId, polygon: drag.nextPolygon })
+      return
+    }
 
     if (drag.mode === 'door') {
       // Дверь могли удалить во время drag — невалидную команду не отправляем.
@@ -311,6 +405,7 @@ export function useCursorTool(options: CursorToolOptions): {
       event.preventDefault()
       if (selected.type === 'object') store.dispatch({ kind: 'removeObject', id: selected.id })
       else if (selected.type === 'door') store.dispatch({ kind: 'removeDoor', id: selected.id })
+      else if (selected.type === 'stairs') store.dispatch({ kind: 'removeStairs', id: selected.id })
       onSelect(null)
     }
     window.addEventListener('keydown', onKeyDown)
@@ -327,5 +422,6 @@ export function useCursorTool(options: CursorToolOptions): {
     // Превью имеют смысл только для активного «Курсора».
     resizePreview: active ? resizePreview : null,
     doorPreview: active ? doorPreview : null,
+    stairsPreview: active ? stairsPreview : null,
   }
 }

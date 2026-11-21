@@ -5,7 +5,9 @@ import {
   resizeHandleAt,
   resizeHandlePoints,
   resizedFootprint,
+  stairsHandleAt,
 } from './selection'
+import { createStairsPolygon } from './stairs'
 import type { MapObject } from './types'
 
 const object: MapObject = {
@@ -165,5 +167,40 @@ describe('doorHandleAt', () => {
     expect(doorHandleAt(door, { x: 3, y: 1 }, 32)).toBe('b')
     expect(doorHandleAt(door, { x: 2, y: 1.1 }, 32)).toBe('body')
     expect(doorHandleAt(door, { x: 2, y: 3 }, 32)).toBeNull()
+  })
+})
+
+describe('stairsHandleAt', () => {
+  const stairs = createStairsPolygon(
+    [
+      { x: 1, y: 1 },
+      { x: 3, y: 1 },
+      { x: 3, y: 2 },
+      { x: 1, y: 2 },
+    ],
+    's1',
+  )
+
+  it('detects the three control points and a miss', () => {
+    expect(stairsHandleAt(stairs, { x: 1, y: 1 }, 32)).toBe('start')
+    expect(stairsHandleAt(stairs, { x: 3, y: 1 }, 32)).toBe('base')
+    expect(stairsHandleAt(stairs, { x: 3, y: 2 }, 32)).toBe('end')
+    expect(stairsHandleAt(stairs, { x: 10, y: 10 }, 32)).toBeNull()
+  })
+
+  it('picks the nearer control point when two are in reach', () => {
+    // Полигон с близкими start/base (0.2 клетки): при reach 0.25 обе точки
+    // попадают в зону — побеждать должна ближайшая.
+    const close = {
+      id: 's2',
+      polygon: [
+        { x: 1, y: 1 },
+        { x: 1.2, y: 1 },
+        { x: 1.2, y: 2 },
+        { x: 1, y: 2 },
+      ],
+    }
+    expect(stairsHandleAt(close, { x: 1.05, y: 1 }, 32)).toBe('start')
+    expect(stairsHandleAt(close, { x: 1.15, y: 1 }, 32)).toBe('base')
   })
 })

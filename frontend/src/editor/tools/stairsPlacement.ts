@@ -18,15 +18,16 @@ function lineDepth(p0: Point, p1: Point, p2: Point): number {
 }
 
 /**
- * Вершины лестницы по трём кликам: `start`–`base` — база (p0–p1), `end` —
- * угол дальнего края. Четвёртая вершина — зеркало p2 относительно серединного
- * перпендикуляра к базе; дальняя пара упорядочена так, чтобы контур был простым
- * (без «бабочки»). Все точки привязаны к полуклеточной сетке.
+ * Вершины лестницы по трём управляющим точкам БЕЗ привязки к сетке: `start`–`base`
+ * — база (p0–p1), `end` — угол дальнего края. Четвёртая вершина — зеркало `end`
+ * относительно серединного перпендикуляра к базе; дальняя пара упорядочена так,
+ * чтобы контур был простым (без «бабочки»). Нужна для перетаскивания (этап 34):
+ * фиксированные точки приходят уже снапнутыми и не должны пере-снапиться.
  */
-export function stairsVertices(start: Point, base: Point, end: Point): Point[] {
-  const p0 = snapToHalfGrid(start)
-  const p1 = snapToHalfGrid(base)
-  const p2 = snapToHalfGrid(end)
+export function stairsVerticesRaw(start: Point, base: Point, end: Point): Point[] {
+  const p0 = { x: start.x, y: start.y }
+  const p1 = { x: base.x, y: base.y }
+  const p2 = { x: end.x, y: end.y }
 
   const mx = (p0.x + p1.x) / 2
   const my = (p0.y + p1.y) / 2
@@ -43,6 +44,14 @@ export function stairsVertices(start: Point, base: Point, end: Point): Point[] {
   // Дальнюю пару упорядочиваем по убыванию проекции на базу — иначе контур
   // самопересекается при клике на ближней половине базы.
   return side >= 0 ? [p0, p1, p2, p3] : [p0, p1, p3, p2]
+}
+
+/**
+ * Вершины лестницы по трём кликам: все три точки привязываются к полуклеточной
+ * сетке, затем — `stairsVerticesRaw`. Используется при построении инструментом.
+ */
+export function stairsVertices(start: Point, base: Point, end: Point): Point[] {
+  return stairsVerticesRaw(snapToHalfGrid(start), snapToHalfGrid(base), snapToHalfGrid(end))
 }
 
 /** Форма пригодна: минимальные база/глубина/дальнее ребро и простой контур. */

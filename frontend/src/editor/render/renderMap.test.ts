@@ -21,8 +21,7 @@ import {
   STAIRS_OUTLINE_COLOR,
   STAIRS_STEP_COLOR,
   TILE_COLORS,
-  WALL_BODY_COLOR,
-  WALL_LINE_COLOR,
+  WALL_COLOR,
 } from './colors'
 import type { MapModel } from '../model/types'
 import type { Point } from '@/shared/point'
@@ -202,7 +201,7 @@ describe('renderMap', () => {
     expect(firstPointIndex).toBeGreaterThan(darkIndex)
   })
 
-  it('draws walls with a body and an outline', () => {
+  it('draws a wall in a single pass with the wall color', () => {
     const wall = createWallSegment(
       [
         { x: 0, y: 0 },
@@ -213,8 +212,8 @@ describe('renderMap', () => {
     const { ctx, calls } = makeFakeCtx()
     renderMap(ctx, baseModel({ walls: [wall] }), viewport)
 
-    expect(calls.some((c) => c.op === 'stroke' && c.fillStyle === WALL_BODY_COLOR)).toBe(true)
-    expect(calls.some((c) => c.op === 'stroke' && c.fillStyle === WALL_LINE_COLOR)).toBe(true)
+    const wallStrokes = calls.filter((c) => c.op === 'stroke' && c.fillStyle === WALL_COLOR)
+    expect(wallStrokes).toHaveLength(1)
   })
 
   it('cuts the wall into two runs around a door opening', () => {
@@ -229,10 +228,8 @@ describe('renderMap', () => {
     const { ctx, calls } = makeFakeCtx()
     renderMap(ctx, baseModel({ walls: [wall], doors: [door] }), viewport)
 
-    // Two sub-paths → two body strokes (the wall is broken by the opening).
-    expect(calls.filter((c) => c.op === 'stroke' && c.fillStyle === WALL_BODY_COLOR)).toHaveLength(
-      2,
-    )
+    // Two sub-paths → two wall strokes (the wall is broken by the opening).
+    expect(calls.filter((c) => c.op === 'stroke' && c.fillStyle === WALL_COLOR)).toHaveLength(2)
 
     const gridStrokeIndex = calls.findIndex(
       (c) => c.op === 'stroke' && c.fillStyle === GRID_LINE_COLOR,
@@ -263,12 +260,7 @@ describe('renderMap', () => {
 
     // Only the wall closes its path (no regions in the model).
     expect(calls.filter((c) => c.op === 'closePath')).toHaveLength(1)
-    expect(calls.filter((c) => c.op === 'stroke' && c.fillStyle === WALL_BODY_COLOR)).toHaveLength(
-      1,
-    )
-    expect(calls.filter((c) => c.op === 'stroke' && c.fillStyle === WALL_LINE_COLOR)).toHaveLength(
-      1,
-    )
+    expect(calls.filter((c) => c.op === 'stroke' && c.fillStyle === WALL_COLOR)).toHaveLength(1)
     expect(raw.lineJoin).toBe('round')
   })
 
@@ -457,7 +449,7 @@ describe('renderMap', () => {
     const objectFill = calls.findIndex(
       (c) => c.op === 'fill' && c.fillStyle === OBJECT_COLORS.torch,
     )
-    const wallStroke = calls.findIndex((c) => c.op === 'stroke' && c.fillStyle === WALL_BODY_COLOR)
+    const wallStroke = calls.findIndex((c) => c.op === 'stroke' && c.fillStyle === WALL_COLOR)
     expect(objectFill).toBeGreaterThanOrEqual(0)
     expect(wallStroke).toBeGreaterThan(objectFill)
   })

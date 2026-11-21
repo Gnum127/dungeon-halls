@@ -16,7 +16,7 @@ import {
   STAIRS_OUTLINE_COLOR,
   STAIRS_STEP_COLOR,
   TILE_COLORS,
-  WALL_BODY_COLOR,
+  WALL_COLOR,
 } from '../render/colors'
 import type { MapModel } from '../model/types'
 import type { Point } from '@/shared/point'
@@ -92,7 +92,7 @@ describe('buildSvg', () => {
     )
     const svg = buildSvg(model({ walls: [thin, thick] }))
 
-    expect(svg).toContain(`stroke="${WALL_BODY_COLOR}"`)
+    expect(svg).toContain(`stroke="${WALL_COLOR}"`)
     expect(svg).toContain('stroke-width="32"')
     expect(svg).toContain('stroke-width="64"')
   })
@@ -133,7 +133,7 @@ describe('buildSvg', () => {
       { id: 'b', thickness: 0.5 },
     )
     const svg = buildSvg(model({ walls: [a, b] }))
-    const bodyPaths = svg.split('\n').filter((line) => line.includes(`stroke="${WALL_BODY_COLOR}"`))
+    const bodyPaths = svg.split('\n').filter((line) => line.includes(`stroke="${WALL_COLOR}"`))
     expect(bodyPaths).toHaveLength(1)
     expect((bodyPaths[0].match(/Z/g) ?? []).length).toBe(2)
   })
@@ -162,7 +162,7 @@ describe('buildSvg', () => {
     )
     const door = { id: 'd1', a: { x: 1.5, y: 0 }, b: { x: 2.5, y: 0 }, imageId: null }
     const svg = buildSvg(model({ walls: [wall], doors: [door] }))
-    const body = svg.split('\n').find((line) => line.includes(`stroke="${WALL_BODY_COLOR}"`))
+    const body = svg.split('\n').find((line) => line.includes(`stroke="${WALL_COLOR}"`))
     expect(body).toBeDefined()
     expect((body?.match(/M/g) ?? []).length).toBe(2)
     // 64 units/cell: opening 1.5..2.5 ± 1/6 → 85.333 and 170.667.

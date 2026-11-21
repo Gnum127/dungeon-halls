@@ -12,10 +12,13 @@ interface TerrainPaletteProps {
 
 export function TerrainPalette({ selected, onSelect }: TerrainPaletteProps) {
   const { t } = useTranslation()
+  // «Стена» и «Ластик» убраны из палитры ландшафта (этап 31): стены строятся
+  // авто-стенами, стирание области живёт в параметрах инструмента (ToolParams).
+  const visibleTiles = TILE_TYPES.filter((typeName) => typeName !== 'empty' && typeName !== 'wall')
 
   return (
     <div className={styles.palette} role="group" aria-label={t('editor.palette.label')}>
-      {TILE_TYPES.map((typeName) => (
+      {visibleTiles.map((typeName) => (
         <button
           key={typeName}
           type="button"

@@ -50,9 +50,8 @@ export const SNAP_CANDIDATE_RADIUS = 2
 export const SNAP_NEAREST_COLOR = '#1a1a2e'
 /** Радиус ближайшей точки-кандидата в экранных пикселях. */
 export const SNAP_NEAREST_RADIUS = 3.5
-export const WALL_LINE_COLOR = '#1d1a2e'
-/** Цвет тела стены (утолщение от осевой линии). */
-export const WALL_BODY_COLOR = '#332c4a'
+/** Единственный цвет стены (этап 31): чёрный, без отдельного контура. */
+export const WALL_COLOR = '#000000'
 export const DOOR_FILL_COLOR = '#b0762f'
 /** Толщина полотна двери в долях клетки. */
 export const DOOR_THICKNESS_FRACTION = 0.18

@@ -184,7 +184,7 @@ frontend/public/sprites/
 | `objects/tree_oak.png` | ✅ Проверено (этап 30): артефактов по краям нет, регенерация не требуется. |
 | `objects/door_wooden.png` | Новый файл — дверь для инструмента «Дверь» (этап 26). |
 | `objects/ladder_wooden.png` | Новый файл — лестница-объект для палитры «Подземелье» (этап 28). |
-| `objects/torch_wall.png` | ✅ Сделано (этап 30): спрайт факела (`objectTextures.torch`) вместо цветного плейсхолдера. |
+| `objects/torch_wall.png` | ✅ Сделано (этап 30): спрайт факела (ключ `objectTextures` — `torch-wall`, вариант `torch-stand` — `torch_stand.png`) вместо цветного плейсхолдера. |
 
 ## 4. Проверка
 

@@ -14,6 +14,7 @@ function makeHandlers(): HotkeysOptions {
     onSelectDoors: vi.fn(),
     onSelectObjectKind: vi.fn(),
     onRotateObject: vi.fn(),
+    onSelectText: vi.fn(),
   }
 }
 
@@ -46,6 +47,14 @@ describe('useEditorHotkeys', () => {
     fireEvent.keyDown(window, { code: 'KeyW' })
     expect(handlers.onSelectRegionRect).toHaveBeenCalledTimes(1)
     expect(handlers.onSelectObjectKind).not.toHaveBeenCalled()
+  })
+
+  it('maps T to the text tool', () => {
+    const handlers = makeHandlers()
+    renderHook(() => useEditorHotkeys(handlers))
+
+    fireEvent.keyDown(window, { code: 'KeyT' })
+    expect(handlers.onSelectText).toHaveBeenCalledTimes(1)
   })
 
   it('does not fire from editable fields', () => {

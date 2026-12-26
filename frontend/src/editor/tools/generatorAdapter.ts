@@ -55,6 +55,7 @@ export function generatorResultToSnapshot(result: GeneratorResult): MapSnapshot 
     doors: [],
     stairs: [],
     objects: [],
+    texts: [],
     lights: [],
   }
 }

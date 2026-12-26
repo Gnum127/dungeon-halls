@@ -15,10 +15,13 @@ import {
   STAIRS_FILL_COLOR,
   STAIRS_OUTLINE_COLOR,
   STAIRS_STEP_COLOR,
+  TEXT_FILL_COLOR,
+  TEXT_OUTLINE_COLOR,
   TILE_COLORS,
   WALL_COLOR,
 } from '../render/colors'
 import type { MapModel } from '../model/types'
+import type { MapText } from '../model/text'
 import type { Point } from '@/shared/point'
 
 const square = (x0: number, y0: number, x1: number, y1: number): Point[] => [
@@ -37,6 +40,7 @@ function model(overrides: Partial<MapModel> = {}): MapModel {
     doors: [],
     stairs: [],
     objects: [],
+    texts: [],
     lights: [],
     ...overrides,
   }
@@ -309,5 +313,111 @@ describe('buildSvg', () => {
     const withLight = model({ lights: [{ id: 1, x: 1, y: 1, radius: 2, color: '#ffdd88' }] })
     expect(buildSvg(withLight)).not.toContain(LIGHT_MARKER_COLOR)
     expect(buildSvg(withLight, { includeLight: true })).toContain(LIGHT_MARKER_COLOR)
+  })
+})
+
+describe('buildSvg text (этап 37)', () => {
+  const style: MapText['style'] = {
+    fontSize: 24,
+    fontFamily: 'sans',
+    bold: false,
+    italic: false,
+    underline: false,
+    align: 'left',
+  }
+  const label = (overrides: Partial<MapText> = {}): MapText => ({
+    id: 't1',
+    x: 1,
+    y: 1,
+    content: 'Hello',
+    style,
+    ...overrides,
+  })
+
+  it('renders a black label with a white glyph outline and no background plate', () => {
+    const svg = buildSvg(model({ texts: [label()] }))
+    expect(svg).toContain('x="64" y="64"')
+    expect(svg).toContain('font-size="24"')
+    expect(svg).toContain(`fill="${TEXT_FILL_COLOR}"`)
+    expect(svg).toContain(`stroke="${TEXT_OUTLINE_COLOR}"`)
+    expect(svg).toContain('stroke-linejoin="miter"')
+    expect(svg).toContain('paint-order="stroke"')
+    expect(svg).toContain('>Hello</text>')
+    // Никакой подложки: прямоугольник только фон карты.
+    expect(svg.match(/<rect /g)).toHaveLength(1)
+  })
+
+  it('renders multiline aligned labels with bold/italic font attributes', () => {
+    const svg = buildSvg(
+      model({
+        texts: [
+          label({
+            x: 2,
+            y: 1,
+            content: 'A\nB',
+            style: {
+              ...style,
+              fontSize: 64,
+              fontFamily: 'mono',
+              bold: true,
+              italic: true,
+              align: 'center',
+            },
+          }),
+        ],
+      }),
+    )
+    // anchorY = 64, lineHeight = 80, top = 64 - 40 = 24 → y = 24 и 104.
+    expect(svg).toContain('x="128" y="24"')
+    expect(svg).toContain('x="128" y="104"')
+    expect(svg).toContain('text-anchor="middle"')
+    expect(svg).toContain('dominant-baseline="central"')
+    expect(svg).toContain('font-weight="700"')
+    expect(svg).toContain('font-style="italic"')
+    expect(svg).toContain('font-size="64"')
+    expect(svg).toContain('monospace')
+    expect(svg).toContain('>A</text>')
+    expect(svg).toContain('>B</text>')
+  })
+
+  it('draws an outlined underline for non-empty lines only', () => {
+    const svg = buildSvg(
+      model({
+        texts: [
+          label({
+            content: 'AB\n\nCD',
+            style: { ...style, underline: true, align: 'right' },
+          }),
+        ],
+      }),
+    )
+    // 3 строки: lineHeight=30, anchorY=64, top=64-30=34 → y=34, 64, 94.
+    // Ширина строки 'AB': 2 * 24 * 0.6 = 28.8; right → left = 64 - 28.8 = 35.2.
+    // Считаем только линии после надписей (до них — линии сетки).
+    const labels = svg.slice(svg.indexOf('<text '))
+    const lines = labels.match(/<line /g) ?? []
+    expect(lines).toHaveLength(4) // 2 непустые строки × (белая подложка + чёрная линия)
+    expect(svg).toContain(`stroke="${TEXT_OUTLINE_COLOR}" stroke-width="3.84"`)
+    expect(svg).toContain(`stroke="${TEXT_FILL_COLOR}" stroke-width="1.92"`)
+    expect(svg).toContain('x1="35.2" y1="44.08" x2="64" y2="44.08"')
+    expect(svg).not.toContain('y1="74.08"')
+  })
+
+  it('escapes XML special characters in user content', () => {
+    const svg = buildSvg(model({ texts: [label({ content: 'A & <B> "C"' })] }))
+    expect(svg).toContain('>A &amp; &lt;B&gt; &quot;C&quot;</text>')
+    expect(svg).not.toContain('<B>')
+  })
+
+  it('renders labels after lights, like the canvas render order', () => {
+    const svg = buildSvg(
+      model({
+        texts: [label()],
+        lights: [{ id: 1, x: 1, y: 1, radius: 2, color: '#ffdd88' }],
+      }),
+      { includeLight: true },
+    )
+    expect(svg.indexOf('<text ')).toBeGreaterThan(svg.indexOf(LIGHT_MARKER_COLOR))
+    expect(svg.indexOf('</text>')).toBeLessThan(svg.indexOf('</svg>'))
   })
 })

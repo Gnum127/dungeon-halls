@@ -64,9 +64,18 @@ interface HarnessProps {
   onSelect: (entity: SelectedEntity) => void
   dispatch: (command: Command) => void
   onPreview?: (preview: unknown) => void
+  onTextPreview?: (preview: unknown) => void
 }
 
-function Harness({ model, selected, active = true, onSelect, dispatch, onPreview }: HarnessProps) {
+function Harness({
+  model,
+  selected,
+  active = true,
+  onSelect,
+  dispatch,
+  onPreview,
+  onTextPreview,
+}: HarnessProps) {
   const canvasRef = createRef<HTMLCanvasElement>()
   const viewportRef = useRef<Viewport>({
     width: COLS * CELL,
@@ -75,15 +84,16 @@ function Harness({ model, selected, active = true, onSelect, dispatch, onPreview
     offsetX: 0,
     offsetY: 0,
   })
-  const { handlers, resizePreview, movePreview, rotatePreview, stairsPreview } = useCursorTool({
-    canvasRef,
-    viewportRef,
-    store: { dispatch },
-    model,
-    active,
-    selected,
-    onSelect,
-  })
+  const { handlers, resizePreview, movePreview, rotatePreview, stairsPreview, textPreview } =
+    useCursorTool({
+      canvasRef,
+      viewportRef,
+      store: { dispatch },
+      model,
+      active,
+      selected,
+      onSelect,
+    })
   useEffect(() => {
     onPreview?.(resizePreview)
   }, [resizePreview, onPreview])
@@ -96,6 +106,9 @@ function Harness({ model, selected, active = true, onSelect, dispatch, onPreview
   useEffect(() => {
     onPreview?.(stairsPreview)
   }, [stairsPreview, onPreview])
+  useEffect(() => {
+    onTextPreview?.(textPreview)
+  }, [textPreview, onTextPreview])
   return <canvas ref={canvasRef} data-testid="canvas" {...handlers} />
 }
 
@@ -104,6 +117,7 @@ function setup(
   selected: SelectedEntity = null,
   active = true,
   onPreview?: (preview: unknown) => void,
+  onTextPreview?: (preview: unknown) => void,
 ) {
   const onSelect = vi.fn<(entity: SelectedEntity) => void>()
   const dispatch = vi.fn<(command: Command) => void>()
@@ -115,6 +129,7 @@ function setup(
       onSelect={onSelect}
       dispatch={dispatch}
       onPreview={onPreview}
+      onTextPreview={onTextPreview}
     />,
   )
   const canvas = screen.getByTestId('canvas')
@@ -786,5 +801,158 @@ describe('useCursorTool', () => {
     })
 
     expect(previews.at(-1)).toBe(90)
+  })
+})
+
+describe('useCursorTool — текст (этап 37)', () => {
+  function withText(overrides: Partial<MapModel['texts'][number]> = {}): MapModel {
+    return {
+      ...createEmptyMap(COLS, ROWS),
+      texts: [
+        {
+          id: 'text-1',
+          x: 2,
+          y: 1,
+          content: 'Hi',
+          style: {
+            fontSize: 32,
+            fontFamily: 'sans',
+            bold: false,
+            italic: false,
+            underline: false,
+            align: 'left',
+          },
+          ...overrides,
+        },
+      ],
+    }
+  }
+
+  // Мировые границы текста: x ∈ [2, 2.6], y ∈ [0.6875, 1.3125].
+  const insideX = 2.1 * CELL
+  const insideY = 1 * CELL
+
+  it('selects the topmost text before objects under it', () => {
+    const model: MapModel = {
+      ...withText(),
+      objects: [{ id: 1, kindId: 'torch', x: 2, y: 1, imageId: 'torch-wall' }],
+    }
+    const { canvas, onSelect, dispatch } = setup(model)
+
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: insideX, clientY: insideY })
+
+    expect(onSelect).toHaveBeenCalledWith({ type: 'text', id: 'text-1' })
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: insideX, clientY: insideY })
+    // Клик без движения не двигает текст.
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('drags text with a float anchor, one moveText command on release and a live preview', () => {
+    const previews: unknown[] = []
+    const { canvas, dispatch } = setup(
+      withText(),
+      { type: 'text', id: 'text-1' },
+      true,
+      undefined,
+      (preview) => previews.push(preview),
+    )
+
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: insideX, clientY: insideY })
+    fireEvent.pointerMove(canvas, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: insideX + CELL,
+      clientY: insideY + 2 * CELL,
+    })
+
+    expect(previews.at(-1)).toEqual({ id: 'text-1', x: 3, y: 3 })
+    expect(dispatch).not.toHaveBeenCalled()
+
+    fireEvent.pointerUp(canvas, {
+      pointerId: 1,
+      clientX: insideX + CELL,
+      clientY: insideY + 2 * CELL,
+    })
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect(dispatch).toHaveBeenCalledWith({
+      kind: 'moveText',
+      id: 'text-1',
+      x: 3,
+      y: 3,
+    })
+  })
+
+  it('snaps text drag to half cells with Shift and clamps the anchor inside the map', () => {
+    const previews: unknown[] = []
+    const { canvas, dispatch } = setup(
+      withText(),
+      { type: 'text', id: 'text-1' },
+      true,
+      undefined,
+      (preview) => previews.push(preview),
+    )
+
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: insideX, clientY: insideY })
+    // +0.3 клетки → 2.3 → снап к 2.5.
+    fireEvent.pointerMove(canvas, {
+      pointerId: 1,
+      buttons: 1,
+      shiftKey: true,
+      clientX: insideX + 0.3 * CELL,
+      clientY: insideY,
+    })
+    expect(previews.at(-1)).toEqual({ id: 'text-1', x: 2.5, y: 1 })
+
+    // Уход далеко вправо/вниз упирается в [0, width) × [0, height).
+    fireEvent.pointerMove(canvas, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 100 * CELL,
+      clientY: 100 * CELL,
+    })
+    expect(previews.at(-1)).toMatchObject({ id: 'text-1' })
+    const clamped = previews.at(-1) as { x: number; y: number }
+    expect(clamped.x).toBeLessThan(COLS)
+    expect(clamped.x).toBeCloseTo(COLS)
+    expect(clamped.y).toBeLessThan(ROWS)
+    expect(clamped.y).toBeCloseTo(ROWS)
+
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 100 * CELL, clientY: 100 * CELL })
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect(dispatch.mock.calls[0][0]).toMatchObject({ kind: 'moveText', id: 'text-1' })
+  })
+
+  it('deletes the selected text with Delete or Backspace', () => {
+    const { dispatch, onSelect } = setup(withText(), { type: 'text', id: 'text-1' })
+
+    fireEvent.keyDown(window, { key: 'Backspace' })
+    expect(dispatch).toHaveBeenCalledWith({ kind: 'removeText', id: 'text-1' })
+    expect(onSelect).toHaveBeenCalledWith(null)
+
+    dispatch.mockClear()
+    onSelect.mockClear()
+    fireEvent.keyDown(window, { key: 'Delete' })
+    expect(dispatch).toHaveBeenCalledWith({ kind: 'removeText', id: 'text-1' })
+  })
+
+  it('does not dispatch when a text drag returns to the start position', () => {
+    const { canvas, dispatch } = setup(withText(), { type: 'text', id: 'text-1' })
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: insideX, clientY: insideY })
+    fireEvent.pointerMove(canvas, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: insideX + CELL,
+      clientY: insideY,
+    })
+    // Возврат курсора к старту до отпускания — nextX/nextY снова стартовые.
+    fireEvent.pointerMove(canvas, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: insideX,
+      clientY: insideY,
+    })
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: insideX, clientY: insideY })
+    // nextX/nextY вернулись к стартовым — no-op без команды.
+    expect(dispatch).not.toHaveBeenCalled()
   })
 })

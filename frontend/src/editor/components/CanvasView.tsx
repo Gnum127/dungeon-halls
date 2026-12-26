@@ -10,12 +10,20 @@ import { useHoverCell } from '../hooks/useHoverCell'
 import { useLightTool } from '../hooks/useLightTool'
 import { useDoorTool } from '../hooks/useDoorTool'
 import { useStairsTool } from '../hooks/useStairsTool'
+import { useTextTool } from '../hooks/useTextTool'
 import { DOOR_FILL_COLOR, STAIRS_OUTLINE_COLOR } from '../render/colors'
 import { DEFAULT_DOOR_IMAGE_ID } from '../model/doorCatalog'
 import { DOOR_THICKNESS_FRACTION } from '../model/doors'
 import { drawStairsSelection } from '../render/stairsHighlight'
-import { drawDoorSelection, drawObjectSelection } from '../render/selectionHighlight'
+import {
+  drawDoorSelection,
+  drawObjectSelection,
+  drawTextSelection,
+} from '../render/selectionHighlight'
 import type { SelectedEntity } from '../model/selection'
+import { DEFAULT_TEXT_STYLE } from '../model/text'
+import type { TextStyle } from '../model/text'
+import { TextPopup } from './TextPopup'
 import { useRectRegionTool } from '../hooks/useRectRegionTool'
 import { usePolygonRegionTool } from '../hooks/usePolygonRegionTool'
 import { useWallTool } from '../hooks/useWallTool'
@@ -48,6 +56,12 @@ interface CanvasViewProps {
   autoWalls: boolean
   /** Атлас текстур ландшафта и объектов (необязателен — иначе цветной fallback). */
   textures?: TextureRenderContext
+  /** После размещения надписи: редактор выделяет её и включает курсор. */
+  onTextPlaced: (id: string) => void
+  /** Правка содержимого выделенной надписи из всплывающей панели. */
+  onTextContentChange: (content: string) => void
+  /** Правка стиля выделенной надписи из всплывающей панели. */
+  onTextStyleChange: (patch: Partial<TextStyle>) => void
 }
 
 /** Параметры инструмента света по умолчанию; панель скрыта (этапы 21/24). */
@@ -62,6 +76,9 @@ export function CanvasView({
   tileType,
   autoWalls,
   textures,
+  onTextPlaced,
+  onTextContentChange,
+  onTextStyleChange,
 }: CanvasViewProps) {
   const model = useEditor(store)
   const wrapRef = useRef<HTMLDivElement | null>(null)
@@ -172,6 +189,16 @@ export function CanvasView({
     onCommit,
   })
 
+  const { handlers: textHandlers } = useTextTool({
+    canvasRef,
+    viewportRef,
+    active: tool.type === 'text',
+    model,
+    style: tool.type === 'text' ? tool.style : DEFAULT_TEXT_STYLE,
+    onCommit,
+    onPlaced: onTextPlaced,
+  })
+
   const { handlers: objectHandlers } = useObjectTools({
     canvasRef,
     viewportRef,
@@ -187,6 +214,7 @@ export function CanvasView({
     rotatePreview,
     doorPreview: doorDragPreview,
     stairsPreview: stairsDragPreview,
+    textPreview,
   } = useCursorTool({
     canvasRef,
     viewportRef,
@@ -256,6 +284,15 @@ export function CanvasView({
         }
       }
     }
+    if (selected?.type === 'text' && textPreview !== null && textPreview.id === selected.id) {
+      // Перетаскивание текста: надпись, рамка и всплывающая панель идут по превью.
+      renderModel = {
+        ...renderModel,
+        texts: renderModel.texts.map((entry) =>
+          entry.id === textPreview.id ? { ...entry, x: textPreview.x, y: textPreview.y } : entry,
+        ),
+      }
+    }
     renderMap(ctx, renderModel, viewport, textures)
 
     if (selected) {
@@ -299,6 +336,15 @@ export function CanvasView({
             ? { ...selectedDoor, a: doorDragPreview.a, b: doorDragPreview.b }
             : selectedDoor
         drawDoorSelection(ctx, frame, viewport)
+      }
+      const selectedText =
+        selected.type === 'text' ? model.texts.find((entry) => entry.id === selected.id) : undefined
+      if (selectedText) {
+        const frame =
+          textPreview !== null && textPreview.id === selectedText.id
+            ? { ...selectedText, x: textPreview.x, y: textPreview.y }
+            : selectedText
+        drawTextSelection(ctx, frame, viewport)
       }
     }
 
@@ -406,6 +452,7 @@ export function CanvasView({
     rotatePreview,
     doorDragPreview,
     stairsDragPreview,
+    textPreview,
     tileType,
     autoWalls,
     textures,
@@ -421,6 +468,7 @@ export function CanvasView({
         lightHandlers,
         doorHandlers,
         stairsHandlers,
+        textHandlers,
         rectRegionHandlers,
         polygonRegionHandlers,
         wallHandlers,
@@ -433,11 +481,21 @@ export function CanvasView({
       lightHandlers,
       doorHandlers,
       stairsHandlers,
+      textHandlers,
       rectRegionHandlers,
       polygonRegionHandlers,
       wallHandlers,
     ],
   )
+
+  // Всплывающая панель над выделенным текстом (этап 37): позиция — по
+  // превью перетаскивания, чтобы панель ехала вместе с надписью.
+  const popupText =
+    selected?.type === 'text' ? model.texts.find((entry) => entry.id === selected.id) : undefined
+  const popupFrame =
+    popupText && textPreview !== null && textPreview.id === popupText.id
+      ? { ...popupText, x: textPreview.x, y: textPreview.y }
+      : popupText
 
   return (
     <div ref={wrapRef} className={styles.wrap}>
@@ -448,6 +506,15 @@ export function CanvasView({
         onContextMenu={(event) => event.preventDefault()}
         {...pointerHandlers}
       />
+      {popupFrame && (
+        <TextPopup
+          key={popupFrame.id}
+          text={popupFrame}
+          viewport={viewport}
+          onContentChange={onTextContentChange}
+          onStyleChange={onTextStyleChange}
+        />
+      )}
       <div className={styles.status} data-testid="editor-coords">
         {hoverCell ? formatCoords(hoverCell) : '—'}
       </div>

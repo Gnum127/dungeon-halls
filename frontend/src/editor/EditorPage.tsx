@@ -19,6 +19,8 @@ import { loadDoorImageId, saveDoorImageId } from './render/doorTexture'
 import { useTextureAtlas } from './hooks/useTextureAtlas'
 import type { TextureRenderContext } from './render/sprites/loader'
 import type { SelectedEntity } from './model/selection'
+import { DEFAULT_TEXT_STYLE, applyTextStylePatch } from './model/text'
+import type { TextStyle } from './model/text'
 import { EditorStore } from './store/EditorStore'
 import type { EditorTool } from './tools/editorTool'
 import { useEditorHotkeys } from './hooks/useEditorHotkeys'
@@ -49,6 +51,8 @@ export function EditorPage() {
   const [selected, setSelected] = useState<SelectedEntity>(null)
   const [fileStatus, setFileStatus] = useState<FileActionStatus | null>(null)
   const [polygonVertexCount, setPolygonVertexCount] = useState(6)
+  /** Стиль будущих надписей (инструмент «Текст»); у выделенной — её собственный. */
+  const [textStyle, setTextStyle] = useState<TextStyle>(DEFAULT_TEXT_STYLE)
   const [activeSection, setActiveSection] = useState<EditorSectionId | null>('landscape')
   const [landscapeCollapsed, toggleLandscapeCollapsed] = usePersistentBoolean(
     'dungeon-halls.editor.panels.collapsed.v1.landscape',
@@ -67,6 +71,8 @@ export function EditorPage() {
       : undefined
   const selectedDoor =
     selected?.type === 'door' ? model.doors.find((door) => door.id === selected.id) : undefined
+  const selectedText =
+    selected?.type === 'text' ? model.texts.find((text) => text.id === selected.id) : undefined
 
   // Последнее непустое покрытие: к нему возвращает переключатель ластика.
   const lastFillTileRef = useRef<TileTypeName>('floor')
@@ -122,6 +128,39 @@ export function EditorPage() {
   function selectStairs() {
     setSelected(null)
     setTool({ type: 'stairs' })
+  }
+
+  function selectText() {
+    setSelected(null)
+    setTool({ type: 'text', style: textStyle })
+  }
+
+  /**
+   * Смена стиля текста: у выделенной надписи в режиме «Курсор» — команда,
+   * иначе настройка будущих размещений (инструмент «Текст»).
+   */
+  function changeTextStyle(patch: Partial<TextStyle>) {
+    if (tool.type === 'cursor' && selectedText) {
+      // Стиль последней правленой надписи становится заготовкой для новых.
+      setTextStyle(applyTextStylePatch(selectedText.style, patch))
+      store.dispatch({ kind: 'setTextStyle', id: selectedText.id, patch })
+      return
+    }
+    const next = applyTextStylePatch(tool.type === 'text' ? tool.style : textStyle, patch)
+    setTextStyle(next)
+    if (tool.type === 'text') setTool({ ...tool, style: next })
+  }
+
+  /** После клика инструментом «Текст»: выделяем надпись и переходим в «Курсор». */
+  function handleTextPlaced(id: string) {
+    setTool({ type: 'cursor' })
+    setSelected({ type: 'text', id })
+  }
+
+  /** Коммит содержимого выделенной надписи из всплывающей панели. */
+  function changeSelectedTextContent(content: string) {
+    if (!selectedText) return
+    store.dispatch({ kind: 'setTextContent', id: selectedText.id, content })
   }
 
   function changeDoorImage(imageId: string) {
@@ -200,12 +239,14 @@ export function EditorPage() {
               doorImageId={doorImageId}
               selectedObject={selectedObject}
               selectedDoor={selectedDoor}
+              selectedText={selectedText}
               onSelectTile={selectTile}
               onToggleEraser={toggleEraser}
               onVertexCountChange={changeVertexCount}
               onAutoWallsChange={toggleAutoWalls}
               onDoorImageChange={changeDoorImage}
               onObjectImageChange={changeObjectImage}
+              onTextStyleChange={changeTextStyle}
             />
           </SectionPanel>
         )
@@ -256,6 +297,7 @@ export function EditorPage() {
     onSelectDoors: selectDoor,
     onSelectObjectKind: (kindId) => selectObjectKind(kindId),
     onRotateObject: rotateObject,
+    onSelectText: selectText,
   })
 
   return (
@@ -271,6 +313,9 @@ export function EditorPage() {
           tileType={tileType}
           autoWalls={autoWalls}
           textures={textures}
+          onTextPlaced={handleTextPlaced}
+          onTextContentChange={changeSelectedTextContent}
+          onTextStyleChange={changeTextStyle}
         />
         <BottomBar
           activeTool={tool}
@@ -280,6 +325,7 @@ export function EditorPage() {
           onSelectPolygon={selectPolygon}
           onSelectStairs={selectStairs}
           onSelectDoor={selectDoor}
+          onSelectText={selectText}
         />
       </div>
     </div>

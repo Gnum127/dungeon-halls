@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyCommand } from './commands'
+import type { MapSnapshot } from './commands'
 import { createEmptyMap } from './createEmptyMap'
 import { createTerrainRegion } from './regions'
 import { createWallSegment } from './wallSegments'
@@ -329,6 +330,7 @@ describe('replaceMap', () => {
           doors: model.doors,
           stairs: model.stairs,
           objects: model.objects,
+          texts: model.texts,
           lights: model.lights,
         },
       }),
@@ -344,6 +346,7 @@ describe('replaceMap', () => {
       doors: [],
       stairs: [],
       objects: [],
+      texts: [],
       lights: [],
     }
     const next = applyCommand(model, { kind: 'replaceMap', snapshot })
@@ -370,6 +373,7 @@ describe('replaceMap', () => {
         },
       ],
       objects: [],
+      texts: [],
       lights: [],
     }
     const next = applyCommand(makeMap(), { kind: 'replaceMap', snapshot })
@@ -407,6 +411,7 @@ describe('replaceMap', () => {
           doors: [],
           stairs: [],
           objects: [],
+          texts: [],
           lights: [],
         },
       }),
@@ -670,6 +675,7 @@ describe('replaceMap (invariants & aliasing)', () => {
       doors: [],
       stairs: [],
       objects: [],
+      texts: [],
       lights: [],
     }
     expect(applyCommand(base, { kind: 'replaceMap', snapshot })).toBe(base)
@@ -686,6 +692,7 @@ describe('replaceMap (invariants & aliasing)', () => {
           doors: [{ id: 'd1', a: { x: 1, y: 1 }, b: { x: 1, y: 1 }, imageId: 'door-wooden' }],
           stairs: [],
           objects: [],
+          texts: [],
           lights: [],
         },
       }),
@@ -713,6 +720,7 @@ describe('replaceMap (invariants & aliasing)', () => {
           doors: [],
           stairs: [],
           objects: [],
+          texts: [],
           lights: [],
         },
       }),
@@ -727,6 +735,7 @@ describe('replaceMap (invariants & aliasing)', () => {
           doors: [],
           stairs: [],
           objects: [{ id: 1, kindId: 'dragon', x: 0, y: 0, imageId: 'table-wooden' }],
+          texts: [],
           lights: [],
         },
       }),
@@ -747,6 +756,7 @@ describe('replaceMap (invariants & aliasing)', () => {
             { id: 1, kindId: 'chair', x: 0, y: 0, imageId: 'chair-wooden' },
             { id: 2, kindId: 'chair', x: 0, y: 0, imageId: 'chair-wooden' },
           ],
+          texts: [],
           lights: [],
         },
       }).objects,
@@ -764,6 +774,7 @@ describe('replaceMap (invariants & aliasing)', () => {
             { id: 1, kindId: 'chair', x: 0, y: 0, imageId: 'chair-wooden' },
             { id: 1, kindId: 'chair', x: 2, y: 2, imageId: 'chair-wooden' },
           ],
+          texts: [],
           lights: [],
         },
       }),
@@ -778,6 +789,7 @@ describe('replaceMap (invariants & aliasing)', () => {
           doors: [],
           stairs: [],
           objects: [],
+          texts: [],
           lights: [
             { id: 1, x: 0, y: 0, radius: 3, color: '#ffdd88' },
             { id: 1, x: 2, y: 2, radius: 3, color: '#ffdd88' },
@@ -785,6 +797,67 @@ describe('replaceMap (invariants & aliasing)', () => {
         },
       }),
     ).toThrow(/Duplicate light id/)
+  })
+
+  it('rejects a snapshot with duplicate text ids or out-of-bounds text', () => {
+    const snapshot: MapSnapshot = {
+      grid: { width: 10, height: 10, cellSize: 64 },
+      regions: [],
+      walls: [],
+      doors: [],
+      stairs: [],
+      objects: [],
+      texts: [
+        {
+          id: 't1',
+          x: 1,
+          y: 1,
+          content: 'Hello',
+          style: {
+            fontSize: 24,
+            fontFamily: 'sans',
+            bold: false,
+            italic: false,
+            underline: false,
+            align: 'left',
+          },
+        },
+      ],
+      lights: [],
+    }
+    expect(() =>
+      applyCommand(makeMap(), {
+        kind: 'replaceMap',
+        snapshot: { ...snapshot, texts: [...snapshot.texts, { ...snapshot.texts[0] }] },
+      }),
+    ).toThrow(/Duplicate text id/)
+    expect(() =>
+      applyCommand(makeMap(), {
+        kind: 'replaceMap',
+        snapshot: {
+          ...snapshot,
+          texts: [{ ...snapshot.texts[0], x: 10 }],
+        },
+      }),
+    ).toThrow(/outside the map/)
+    expect(() =>
+      applyCommand(makeMap(), {
+        kind: 'replaceMap',
+        snapshot: {
+          ...snapshot,
+          texts: [{ ...snapshot.texts[0], content: '   ' }],
+        },
+      }),
+    ).toThrow(/content/)
+    expect(() =>
+      applyCommand(makeMap(), {
+        kind: 'replaceMap',
+        snapshot: {
+          ...snapshot,
+          texts: [{ ...snapshot.texts[0], style: { ...snapshot.texts[0].style, fontSize: 4 } }],
+        },
+      }),
+    ).toThrow(/Invalid text style/)
   })
 
   it('does not alias snapshot collections or elements', () => {
@@ -797,6 +870,7 @@ describe('replaceMap (invariants & aliasing)', () => {
       doors: [],
       stairs: [],
       objects: [],
+      texts: [],
       lights: [],
     }
     const next = applyCommand(model, { kind: 'replaceMap', snapshot })
@@ -869,5 +943,146 @@ describe('addRegionWithWalls', () => {
     expect(ids).not.toContain('auto:h:1,0')
     expect(next.doors).toHaveLength(1)
     expect(next.regions.map((r) => r.id)).toContain('r2')
+  })
+})
+
+describe('text commands', () => {
+  const text = (overrides: Record<string, unknown> = {}) => ({
+    kind: 'addText' as const,
+    id: 't1',
+    x: 2,
+    y: 3,
+    content: 'Hello',
+    ...overrides,
+  })
+
+  it('adds a text with the default style and floats its anchor', () => {
+    const model = applyCommand(makeMap(), text({ x: 2.5, y: 3.25 }))
+    expect(model.texts).toEqual([
+      {
+        id: 't1',
+        x: 2.5,
+        y: 3.25,
+        content: 'Hello',
+        style: {
+          fontSize: 24,
+          fontFamily: 'sans',
+          bold: false,
+          italic: false,
+          underline: false,
+          align: 'left',
+        },
+      },
+    ])
+  })
+
+  it('applies a partial style over defaults and generates a unique id when omitted', () => {
+    const first = applyCommand(makeMap(), {
+      kind: 'addText',
+      x: 1,
+      y: 1,
+      content: 'A',
+      style: { bold: true, align: 'center' },
+    })
+    const second = applyCommand(first, {
+      kind: 'addText',
+      x: 2,
+      y: 2,
+      content: 'B',
+      style: { fontSize: 48, fontFamily: 'serif' },
+    })
+    expect(second.texts).toHaveLength(2)
+    expect(second.texts[0].id).not.toBe(second.texts[1].id)
+    expect(second.texts[0].style).toMatchObject({ fontSize: 24, bold: true, align: 'center' })
+    expect(second.texts[1].style).toMatchObject({ fontSize: 48, fontFamily: 'serif' })
+  })
+
+  it('rejects invalid text placement, content, style and duplicate id', () => {
+    expect(() => applyCommand(makeMap(), text({ x: 20 }))).toThrow(/outside the map/)
+    expect(() => applyCommand(makeMap(), text({ y: -1 }))).toThrow(/outside the map/)
+    expect(() => applyCommand(makeMap(), text({ content: '   ' }))).toThrow(/content/)
+    expect(() => applyCommand(makeMap(), text({ content: 'x'.repeat(201) }))).toThrow(/content/)
+    expect(() => applyCommand(makeMap(), text({ style: { fontSize: 4 } }))).toThrow(
+      /Invalid text style/,
+    )
+    const withText = applyCommand(makeMap(), text())
+    expect(() => applyCommand(withText, text({ x: 5, y: 5 }))).toThrow(/Duplicate text id/)
+  })
+
+  it('moves a text to a float anchor and is a no-op for unchanged coordinates', () => {
+    const base = applyCommand(makeMap(), text({ x: 2, y: 3 }))
+    const moved = applyCommand(base, { kind: 'moveText', id: 't1', x: 4.75, y: 5.5 })
+    expect(moved.texts[0]).toMatchObject({ x: 4.75, y: 5.5 })
+    expect(applyCommand(base, { kind: 'moveText', id: 't1', x: 2, y: 3 })).toBe(base)
+    expect(() => applyCommand(base, { kind: 'moveText', id: 'missing', x: 1, y: 1 })).toThrow(
+      /Text missing not found/,
+    )
+    expect(() => applyCommand(base, { kind: 'moveText', id: 't1', x: 20, y: 1 })).toThrow(
+      /outside the map/,
+    )
+  })
+
+  it('updates content, rejects empty content and is a no-op for identical content', () => {
+    const base = applyCommand(makeMap(), text())
+    const next = applyCommand(base, { kind: 'setTextContent', id: 't1', content: 'New\nText' })
+    expect(next.texts[0].content).toBe('New\nText')
+    expect(applyCommand(base, { kind: 'setTextContent', id: 't1', content: 'Hello' })).toBe(base)
+    expect(() => applyCommand(base, { kind: 'setTextContent', id: 't1', content: '  ' })).toThrow(
+      /content/,
+    )
+    expect(() => applyCommand(base, { kind: 'setTextContent', id: 'nope', content: 'X' })).toThrow(
+      /not found/,
+    )
+  })
+
+  it('patches style partially, validates values and is a no-op for equal style', () => {
+    const base = applyCommand(makeMap(), text())
+    const next = applyCommand(base, {
+      kind: 'setTextStyle',
+      id: 't1',
+      patch: { fontSize: 40, underline: true, align: 'right' },
+    })
+    expect(next.texts[0].style).toEqual({
+      fontSize: 40,
+      fontFamily: 'sans',
+      bold: false,
+      italic: false,
+      underline: true,
+      align: 'right',
+    })
+    expect(applyCommand(base, { kind: 'setTextStyle', id: 't1', patch: { bold: false } })).toBe(
+      base,
+    )
+    expect(() =>
+      applyCommand(base, { kind: 'setTextStyle', id: 't1', patch: { fontSize: 200 } }),
+    ).toThrow(/Invalid text style/)
+    expect(() =>
+      applyCommand(base, { kind: 'setTextStyle', id: 'nope', patch: { bold: true } }),
+    ).toThrow(/not found/)
+  })
+
+  it('removes a text and rejects an unknown id', () => {
+    const base = applyCommand(makeMap(), text())
+    const next = applyCommand(base, { kind: 'removeText', id: 't1' })
+    expect(next.texts).toEqual([])
+    expect(() => applyCommand(makeMap(), { kind: 'removeText', id: 'nope' })).toThrow(/not found/)
+  })
+
+  it('clones texts on replaceMap and does not alias snapshot entries', () => {
+    const base = applyCommand(makeMap(), text())
+    const snapshot = {
+      grid: { ...base.grid },
+      regions: [],
+      walls: [],
+      doors: [],
+      stairs: [],
+      objects: [],
+      texts: base.texts.map((entry) => ({ ...entry, style: { ...entry.style } })),
+      lights: [],
+    }
+    expect(applyCommand(base, { kind: 'replaceMap', snapshot })).toBe(base)
+    const replaced = applyCommand(makeMap(), { kind: 'replaceMap', snapshot })
+    expect(replaced.texts[0]).not.toBe(snapshot.texts[0])
+    expect(replaced.texts[0].style).not.toBe(snapshot.texts[0].style)
   })
 })

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { DOOR_CATALOG } from '../model/doorCatalog'
 import type { TileTypeName } from '../model/types'
@@ -19,6 +19,7 @@ function renderParams(overrides: Partial<ToolParamsProps> = {}) {
     onAutoWallsChange: vi.fn(),
     onDoorImageChange: vi.fn(),
     onObjectImageChange: vi.fn(),
+    onTextStyleChange: vi.fn(),
     ...overrides,
   }
   render(<ToolParams {...props} />)
@@ -159,5 +160,102 @@ describe('ToolParams — подсказки', () => {
   it('shows the stairs hint for the stairs tool', () => {
     renderParams({ tool: { type: 'stairs' } })
     expect(screen.getByText('Three clicks: start → base → far edge')).toBeInTheDocument()
+  })
+})
+
+describe('ToolParams — текст (этап 37)', () => {
+  const style = {
+    fontSize: 24,
+    fontFamily: 'sans' as const,
+    bold: false,
+    italic: false,
+    underline: false,
+    align: 'left' as const,
+  }
+
+  it('shows the hint and style controls for the text tool and emits patches', () => {
+    const props = renderParams({ tool: { type: 'text', style } })
+
+    expect(screen.getByText('Click the map to place a text label')).toBeInTheDocument()
+    const group = screen.getByRole('group', { name: 'Text style' })
+
+    const size = within(group).getByRole('spinbutton')
+    expect(size).toHaveValue(24)
+    fireEvent.change(size, { target: { value: '32' } })
+    expect(props.onTextStyleChange).toHaveBeenCalledWith({ fontSize: 32 })
+
+    // Out-of-range or non-integer size is ignored.
+    fireEvent.change(size, { target: { value: '7' } })
+    fireEvent.change(size, { target: { value: '33.5' } })
+    expect(props.onTextStyleChange).toHaveBeenCalledTimes(1)
+
+    fireEvent.change(within(group).getByRole('combobox'), { target: { value: 'serif' } })
+    expect(props.onTextStyleChange).toHaveBeenLastCalledWith({ fontFamily: 'serif' })
+
+    fireEvent.click(within(group).getByRole('button', { name: 'Align center' }))
+    expect(props.onTextStyleChange).toHaveBeenLastCalledWith({ align: 'center' })
+    expect(within(group).getByRole('button', { name: 'Align left' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+
+    fireEvent.click(within(group).getByRole('button', { name: 'Bold' }))
+    expect(props.onTextStyleChange).toHaveBeenLastCalledWith({ bold: true })
+    fireEvent.click(within(group).getByRole('button', { name: 'Italic' }))
+    expect(props.onTextStyleChange).toHaveBeenLastCalledWith({ italic: true })
+    fireEvent.click(within(group).getByRole('button', { name: 'Underline' }))
+    expect(props.onTextStyleChange).toHaveBeenLastCalledWith({ underline: true })
+  })
+
+  it('shows the style controls of the selected text in cursor mode', () => {
+    const props = renderParams({
+      tool: { type: 'cursor' },
+      selectedText: {
+        id: 't1',
+        x: 1,
+        y: 1,
+        content: 'Label',
+        style: { ...style, fontSize: 48, fontFamily: 'mono', bold: true, align: 'right' },
+      },
+    })
+
+    expect(screen.getByText('Text selected')).toBeInTheDocument()
+    const group = screen.getByRole('group', { name: 'Text style' })
+    expect(within(group).getByRole('spinbutton')).toHaveValue(48)
+    expect(within(group).getByRole('combobox')).toHaveValue('mono')
+    expect(within(group).getByRole('button', { name: 'Bold' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(within(group).getByRole('button', { name: 'Align right' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+
+    fireEvent.click(within(group).getByRole('button', { name: 'Bold' }))
+    expect(props.onTextStyleChange).toHaveBeenCalledWith({ bold: false })
+  })
+
+  it('accepts a font size typed character by character and restores an invalid draft on blur', () => {
+    const props = renderParams({ tool: { type: 'text', style } })
+    const group = screen.getByRole('group', { name: 'Text style' })
+    const size = within(group).getByRole('spinbutton')
+
+    // Промежуточная «4» перед «40» не откатывает поле и не шлёт патч.
+    fireEvent.change(size, { target: { value: '4' } })
+    expect(size).toHaveValue(4)
+    expect(props.onTextStyleChange).not.toHaveBeenCalled()
+
+    fireEvent.change(size, { target: { value: '40' } })
+    expect(props.onTextStyleChange).toHaveBeenCalledWith({ fontSize: 40 })
+    expect(size).toHaveValue(40)
+
+    // Невалидный черновик (пусто/вне диапазона) сбрасывается к стилю на blur.
+    fireEvent.change(size, { target: { value: '' } })
+    fireEvent.blur(size)
+    expect(size).toHaveValue(24)
+    fireEvent.change(size, { target: { value: '200' } })
+    fireEvent.blur(size)
+    expect(size).toHaveValue(24)
   })
 })

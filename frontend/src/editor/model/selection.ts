@@ -8,13 +8,15 @@ import { pointToSegmentDistance } from '@/shared/point'
 import type { Point } from '@/shared/point'
 
 /**
- * Выделенная сущность (этап 28): объект, дверь, лестница или ничего.
+ * Выделенная сущность (этап 28): объект, дверь, лестница или ничего;
+ * этап 37 добавляет текстовую надпись.
  * Заменяет одиночные `selectedObjectId`/`stairsSelectedId`.
  */
 export type SelectedEntity =
   | { readonly type: 'object'; readonly id: number }
   | { readonly type: 'door'; readonly id: string }
   | { readonly type: 'stairs'; readonly id: string }
+  | { readonly type: 'text'; readonly id: string }
   | null
 
 /** Угол footprint'а, потянув за который меняют размер объекта. */

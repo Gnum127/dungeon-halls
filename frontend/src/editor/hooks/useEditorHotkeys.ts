@@ -13,6 +13,7 @@ export interface HotkeysOptions {
   onSelectDoors: () => void
   onSelectObjectKind: (kindId: ObjectKindId) => void
   onRotateObject: () => void
+  onSelectText: () => void
 }
 
 /**
@@ -61,6 +62,9 @@ export function useEditorHotkeys(options: HotkeysOptions): void {
         } else if (event.code === 'KeyD') {
           event.preventDefault()
           handlers.onSelectDoors()
+        } else if (event.code === 'KeyT') {
+          event.preventDefault()
+          handlers.onSelectText()
         } else if (event.code === 'KeyR') {
           event.preventDefault()
           handlers.onRotateObject()

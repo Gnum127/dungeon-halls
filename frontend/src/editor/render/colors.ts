@@ -55,3 +55,7 @@ export const WALL_COLOR = '#000000'
 export const DOOR_FILL_COLOR = '#b0762f'
 export const LIGHT_GLOW_COLOR = 'rgba(255, 214, 130, 0.28)'
 export const LIGHT_MARKER_COLOR = '#ffb340'
+/** Заливка текстовых надписей: чёрный по умолчанию. */
+export const TEXT_FILL_COLOR = '#000000'
+/** Пиксельная обводка-контур букв: белая, поверх любого фона. */
+export const TEXT_OUTLINE_COLOR = '#ffffff'

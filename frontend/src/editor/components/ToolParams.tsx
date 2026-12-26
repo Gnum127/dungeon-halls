@@ -3,9 +3,11 @@ import type { MapObject, TileTypeName } from '../model/types'
 import type { Door } from '../model/doors'
 import { DOOR_CATALOG } from '../model/doorCatalog'
 import { OBJECT_KIND_ENTRIES } from '../model/objects'
+import type { MapText, TextStyle } from '../model/text'
 import { TILE_COLORS } from '../render/colors'
 import type { EditorTool } from '../tools/editorTool'
 import { TerrainPalette } from './TerrainPalette'
+import { TextStyleControls } from './TextStyleControls'
 import styles from './ToolParams.module.css'
 
 export const MAX_POLYGON_VERTICES = 12
@@ -21,12 +23,16 @@ export interface ToolParamsProps {
   selectedObject?: MapObject
   /** Выделенная дверь (режим «Курсор»), если есть. */
   selectedDoor?: Door
+  /** Выделенная надпись (режим «Курсор»), если есть (этап 37). */
+  selectedText?: MapText
   onSelectTile: (tileType: TileTypeName) => void
   onToggleEraser: () => void
   onVertexCountChange: (count: number) => void
   onAutoWallsChange: (value: boolean) => void
   onDoorImageChange: (imageId: string) => void
   onObjectImageChange: (imageId: string) => void
+  /** Правка стиля: выделенной надписи — команда, новой — настройка инструмента. */
+  onTextStyleChange: (patch: Partial<TextStyle>) => void
 }
 
 function kindVariants(kindId: string) {
@@ -42,6 +48,19 @@ function kindVariants(kindId: string) {
 export function ToolParams(props: ToolParamsProps) {
   const { t } = useTranslation()
   const { tool } = props
+
+  if (tool.type === 'cursor' && props.selectedText) {
+    return (
+      <div className={styles.params} role="group" aria-label={t('editor.toolParams.label')}>
+        <span className={styles.fillName}>{t('editor.toolParams.selectedText')}</span>
+        <TextStyleControls
+          key={props.selectedText.id}
+          style={props.selectedText.style}
+          onChange={props.onTextStyleChange}
+        />
+      </div>
+    )
+  }
 
   if (tool.type === 'cursor' && (props.selectedObject || props.selectedDoor)) {
     const object = props.selectedObject
@@ -171,6 +190,15 @@ export function ToolParams(props: ToolParamsProps) {
 
   if (tool.type === 'stairs') {
     return <p className={styles.hint}>{t('editor.toolParams.stairsHint')}</p>
+  }
+
+  if (tool.type === 'text') {
+    return (
+      <div className={styles.params} role="group" aria-label={t('editor.toolParams.label')}>
+        <p className={styles.hint}>{t('editor.toolParams.textHint')}</p>
+        <TextStyleControls style={tool.style} onChange={props.onTextStyleChange} />
+      </div>
+    )
   }
 
   if (tool.type === 'cursor' || tool.type === 'pan') {

@@ -5,6 +5,14 @@ import { isMapDimension } from '@/config/map.config'
 import { assertValidRegion, isTileTypeName, isValidPolygon } from './regions'
 import { isWallExtends } from './wallSegments'
 import { isValidStairsPolygon } from './stairs'
+import {
+  MAX_TEXT_LENGTH,
+  isTextAnchorInBounds,
+  isValidTextAlign,
+  isValidTextContent,
+  isValidTextFontFamily,
+  isValidTextFontSize,
+} from './text'
 import { MAP_VERSION } from './types'
 import type { MapGrid, MapModel } from './types'
 import type { TerrainRegion } from './regions'
@@ -12,6 +20,7 @@ import type { WallSegment } from './wallSegments'
 import type { Door } from './doors'
 import type { StairsPolygon } from './stairs'
 import type { MapLight } from './lights'
+import type { MapText } from './text'
 import type { MapObject, ObjectRotation, ObjectScale } from './types'
 import type { Point } from '@/shared/point'
 
@@ -262,6 +271,73 @@ function parseLights(value: unknown, grid: MapGrid): MapLight[] {
   return lights
 }
 
+function parseTexts(value: unknown, grid: MapGrid): MapText[] {
+  if (!Array.isArray(value)) throw new MapLoadError('texts must be an array')
+  const seen = new Set<string>()
+  const texts: MapText[] = []
+  for (const candidate of value) {
+    if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) {
+      throw new MapLoadError('Every text must be a JSON object')
+    }
+    const { id, x, y, content, style } = candidate as Record<string, unknown>
+    if (typeof id !== 'string' || id.length === 0) {
+      throw new MapLoadError('Text id must be a non-empty string')
+    }
+    if (seen.has(id)) throw new MapLoadError(`Duplicate text id: ${id}`)
+    seen.add(id)
+    if (!isFiniteNumber(x) || !isFiniteNumber(y)) {
+      throw new MapLoadError(`Text ${id} anchor must be finite numbers`)
+    }
+    if (!isTextAnchorInBounds(grid, x, y)) {
+      throw new MapLoadError(`Text ${id} anchor (${x}, ${y}) is outside the map`)
+    }
+    if (!isValidTextContent(content)) {
+      throw new MapLoadError(
+        `Text ${id} content must be non-empty and at most ${MAX_TEXT_LENGTH} characters`,
+      )
+    }
+    if (typeof style !== 'object' || style === null || Array.isArray(style)) {
+      throw new MapLoadError(`Text ${id} style must be a JSON object`)
+    }
+    const styleRecord = style as Record<string, unknown>
+    if (!isValidTextFontSize(styleRecord.fontSize)) {
+      throw new MapLoadError(
+        `Text ${id} style.fontSize is invalid: ${String(styleRecord.fontSize)}`,
+      )
+    }
+    if (!isValidTextFontFamily(styleRecord.fontFamily)) {
+      throw new MapLoadError(
+        `Text ${id} style.fontFamily is invalid: ${String(styleRecord.fontFamily)}`,
+      )
+    }
+    if (
+      typeof styleRecord.bold !== 'boolean' ||
+      typeof styleRecord.italic !== 'boolean' ||
+      typeof styleRecord.underline !== 'boolean'
+    ) {
+      throw new MapLoadError(`Text ${id} style flags (bold/italic/underline) must be booleans`)
+    }
+    if (!isValidTextAlign(styleRecord.align)) {
+      throw new MapLoadError(`Text ${id} style.align is invalid: ${String(styleRecord.align)}`)
+    }
+    texts.push({
+      id,
+      x,
+      y,
+      content,
+      style: {
+        fontSize: styleRecord.fontSize,
+        fontFamily: styleRecord.fontFamily,
+        bold: styleRecord.bold,
+        italic: styleRecord.italic,
+        underline: styleRecord.underline,
+        align: styleRecord.align,
+      },
+    })
+  }
+  return texts
+}
+
 export function serializeMap(model: MapModel): string {
   return JSON.stringify({
     version: model.version,
@@ -297,6 +373,13 @@ export function serializeMap(model: MapModel): string {
       ...(object.rotation !== undefined && { rotation: object.rotation }),
       ...(object.scale !== undefined && { scale: { ...object.scale } }),
     })),
+    texts: model.texts.map((text) => ({
+      id: text.id,
+      x: text.x,
+      y: text.y,
+      content: text.content,
+      style: { ...text.style },
+    })),
     lights: model.lights.map((light) => ({ ...light })),
   })
 }
@@ -326,7 +409,8 @@ export function deserializeMap(json: string): MapModel {
   const doors = parseDoors(raw.doors)
   const stairs = parseStairs(raw.stairs)
   const objects = parseObjects(raw.objects)
+  const texts = parseTexts(raw.texts, grid)
   const lights = parseLights(raw.lights, grid)
 
-  return { version: MAP_VERSION, grid, regions, walls, doors, stairs, objects, lights }
+  return { version: MAP_VERSION, grid, regions, walls, doors, stairs, objects, texts, lights }
 }

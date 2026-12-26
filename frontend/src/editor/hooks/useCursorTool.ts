@@ -27,6 +27,8 @@ import { doorHitTest } from '../tools/doorHitTest'
 import { stairsHitTest } from '../tools/stairsHitTest'
 import { isValidStairsShape, stairsVerticesRaw } from '../tools/stairsPlacement'
 import { topmostObjectAt } from '../tools/objects'
+import { topmostTextAt } from '../tools/textHitTest'
+import { isTextAnchorInBounds } from '../model/text'
 import type { Viewport } from '../render/viewport'
 import { useWorldPointFromEvent } from './useCellFromEvent'
 import type { Point } from '@/shared/point'
@@ -96,7 +98,27 @@ interface StairsDragState {
   nextPolygon: readonly Point[]
 }
 
-type DragState = MoveState | ResizeState | RotateState | DoorDragState | StairsDragState
+interface TextMoveState {
+  readonly mode: 'text'
+  pointerId: number
+  textId: string
+  pointerStartX: number
+  pointerStartY: number
+  textStartX: number
+  textStartY: number
+  nextX: number
+  nextY: number
+}
+
+type DragState =
+  MoveState | ResizeState | RotateState | DoorDragState | StairsDragState | TextMoveState
+
+/** Превью перетаскивания текстовой надписи (float-якорь). */
+export interface TextDragPreview {
+  readonly id: string
+  readonly x: number
+  readonly y: number
+}
 
 /** Превью перемещения объекта (этап 35.1) — картинка следует за курсором. */
 export interface MoveDragPreview {
@@ -118,6 +140,8 @@ export interface StairsDragPreview {
 }
 
 const LEFT_BUTTON = 0
+/** Зазор до правой/нижней границы карты: якорь текста строго внутри [0, width). */
+const TEXT_EDGE_EPSILON = 1e-6
 
 /**
  * Инструмент «Курсор» (этап 28): клик выделяет объект/дверь/лестницу (мимо —
@@ -146,6 +170,8 @@ export function useCursorTool(options: CursorToolOptions): {
   doorPreview: DoorDragPreview | null
   /** Превью перетаскивания точки лестницы: контур/хендлы по этим вершинам. */
   stairsPreview: StairsDragPreview | null
+  /** Превью перетаскивания текста: надпись/рамка/панель идут за курсором. */
+  textPreview: TextDragPreview | null
 } {
   const { canvasRef, viewportRef, store, model, active, selected, onSelect } = options
   const dragRef = useRef<DragState | null>(null)
@@ -154,6 +180,7 @@ export function useCursorTool(options: CursorToolOptions): {
   const [rotatePreview, setRotatePreview] = useState<number | null>(null)
   const [doorPreview, setDoorPreview] = useState<DoorDragPreview | null>(null)
   const [stairsPreview, setStairsPreview] = useState<StairsDragPreview | null>(null)
+  const [textPreview, setTextPreview] = useState<TextDragPreview | null>(null)
 
   const worldPointFromEvent = useWorldPointFromEvent(canvasRef, viewportRef)
 
@@ -181,6 +208,7 @@ export function useCursorTool(options: CursorToolOptions): {
     if (rotatePreview !== null) setRotatePreview(null)
     if (doorPreview !== null) setDoorPreview(null)
     if (stairsPreview !== null) setStairsPreview(null)
+    if (textPreview !== null) setTextPreview(null)
 
     const cellSize = viewportRef.current?.cellSize ?? 0
 
@@ -245,6 +273,26 @@ export function useCursorTool(options: CursorToolOptions): {
         setStairsPreview({ id: selectedStairs.id, polygon: selectedStairs.polygon })
         return
       }
+    }
+
+    // Надписи рисуются поверх всех слоёв — и выбираются первыми.
+    const targetText = topmostTextAt(model.texts, world)
+    if (targetText) {
+      event.preventDefault()
+      onSelect({ type: 'text', id: targetText.id })
+      capturePointer(event)
+      dragRef.current = {
+        mode: 'text',
+        pointerId: event.pointerId,
+        textId: targetText.id,
+        pointerStartX: world.x,
+        pointerStartY: world.y,
+        textStartX: targetText.x,
+        textStartY: targetText.y,
+        nextX: targetText.x,
+        nextY: targetText.y,
+      }
+      return
     }
 
     const target = topmostObjectAt(model, world.x, world.y)
@@ -370,6 +418,21 @@ export function useCursorTool(options: CursorToolOptions): {
       return
     }
 
+    if (drag.mode === 'text') {
+      let nextX = drag.textStartX + (world.x - drag.pointerStartX)
+      let nextY = drag.textStartY + (world.y - drag.pointerStartY)
+      if (event.shiftKey) {
+        const snapped = snapToHalfGrid({ x: nextX, y: nextY })
+        nextX = snapped.x
+        nextY = snapped.y
+      }
+      // Якорь обязан оставаться в поле карты [0, width) × [0, height).
+      drag.nextX = Math.min(Math.max(0, nextX), model.grid.width - TEXT_EDGE_EPSILON)
+      drag.nextY = Math.min(Math.max(0, nextY), model.grid.height - TEXT_EDGE_EPSILON)
+      setTextPreview({ id: drag.textId, x: drag.nextX, y: drag.nextY })
+      return
+    }
+
     let nextX = drag.objectStartX + (world.x - drag.pointerStartX)
     let nextY = drag.objectStartY + (world.y - drag.pointerStartY)
     if (event.shiftKey) {
@@ -395,6 +458,7 @@ export function useCursorTool(options: CursorToolOptions): {
     setRotatePreview(null)
     setDoorPreview(null)
     setStairsPreview(null)
+    setTextPreview(null)
   }
 
   function finishDrag() {
@@ -405,7 +469,17 @@ export function useCursorTool(options: CursorToolOptions): {
     setRotatePreview(null)
     setDoorPreview(null)
     setStairsPreview(null)
+    setTextPreview(null)
     if (!drag) return
+
+    if (drag.mode === 'text') {
+      // Надпись могли удалить во время drag — невалидную команду не отправляем.
+      if (!model.texts.some((entry) => entry.id === drag.textId)) return
+      if (drag.nextX === drag.textStartX && drag.nextY === drag.textStartY) return
+      if (!isTextAnchorInBounds(model.grid, drag.nextX, drag.nextY)) return
+      store.dispatch({ kind: 'moveText', id: drag.textId, x: drag.nextX, y: drag.nextY })
+      return
+    }
 
     if (drag.mode === 'stairs') {
       // Лестницу могли удалить во время drag — невалидную команду не отправляем.
@@ -474,6 +548,7 @@ export function useCursorTool(options: CursorToolOptions): {
       if (selected.type === 'object') store.dispatch({ kind: 'removeObject', id: selected.id })
       else if (selected.type === 'door') store.dispatch({ kind: 'removeDoor', id: selected.id })
       else if (selected.type === 'stairs') store.dispatch({ kind: 'removeStairs', id: selected.id })
+      else if (selected.type === 'text') store.dispatch({ kind: 'removeText', id: selected.id })
       onSelect(null)
     }
     window.addEventListener('keydown', onKeyDown)
@@ -493,5 +568,6 @@ export function useCursorTool(options: CursorToolOptions): {
     rotatePreview: active ? rotatePreview : null,
     doorPreview: active ? doorPreview : null,
     stairsPreview: active ? stairsPreview : null,
+    textPreview: active ? textPreview : null,
   }
 }

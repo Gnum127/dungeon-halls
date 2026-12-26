@@ -20,10 +20,13 @@ import {
   STAIRS_FILL_COLOR,
   STAIRS_OUTLINE_COLOR,
   STAIRS_STEP_COLOR,
+  TEXT_FILL_COLOR,
+  TEXT_OUTLINE_COLOR,
   TILE_COLORS,
   WALL_COLOR,
 } from './colors'
 import type { MapModel } from '../model/types'
+import type { TextStyle } from '../model/text'
 import type { Point } from '@/shared/point'
 import { pickIndexFromCoords } from '@/shared/random'
 import type { Viewport } from './viewport'
@@ -46,6 +49,7 @@ function baseModel(overrides: Partial<MapModel> = {}): MapModel {
     doors: [],
     stairs: [],
     objects: [],
+    texts: [],
     lights: [],
     ...overrides,
   }
@@ -708,6 +712,209 @@ describe('renderMap', () => {
     }
     expect(firstImages).toEqual(expected)
     expect(imagesOf(second.calls)).toEqual(firstImages)
+  })
+})
+
+describe('renderMap text', () => {
+  const baseStyle: TextStyle = {
+    fontSize: 24,
+    fontFamily: 'sans',
+    bold: false,
+    italic: false,
+    underline: false,
+    align: 'left',
+  }
+  const makeText = (
+    overrides: Partial<MapModel['texts'][number]> = {},
+  ): MapModel['texts'][number] => ({
+    id: 't1',
+    x: 1,
+    y: 1,
+    content: 'Hi',
+    style: baseStyle,
+    ...overrides,
+  })
+
+  it('draws text last with a white outline pass, then a black fill (no plate)', () => {
+    const { ctx, calls } = makeFakeCtx()
+    renderMap(
+      ctx,
+      baseModel({
+        lights: [{ id: 1, x: 1, y: 1, radius: 3, color: '#ffdd88' }],
+        texts: [makeText()],
+      }),
+      viewport,
+    )
+
+    const lightGlowIndex = calls.findIndex(
+      (c) => c.op === 'fill' && c.fillStyle === LIGHT_GLOW_COLOR,
+    )
+    const strokeIndex = calls.findIndex((c) => c.op === 'strokeText')
+    const fillIndex = calls.findIndex((c) => c.op === 'fillText')
+    expect(strokeIndex).toBeGreaterThan(lightGlowIndex)
+    expect(fillIndex).toBeGreaterThan(strokeIndex)
+
+    const stroke = calls[strokeIndex]
+    expect(stroke.fillStyle).toBe(TEXT_OUTLINE_COLOR)
+    expect(stroke.font).toContain('12px') // 24px at base 64 → 12px at cellSize 32
+    expect(stroke.font).toContain('sans-serif')
+    expect(stroke.textAlign).toBe('left')
+    expect(stroke.textBaseline).toBe('middle')
+    expect(stroke.args).toEqual(['Hi', 32, 32]) // x*cellSize, y*cellSize
+
+    const fill = calls[fillIndex]
+    expect(fill.fillStyle).toBe(TEXT_FILL_COLOR)
+    expect(fill.args).toEqual(['Hi', 32, 32])
+    // No background plate/rect for the text: only the canvas background fillRect.
+    expect(calls.filter((c) => c.op === 'fillRect')).toHaveLength(1)
+  })
+
+  it('builds bold/italic font, family stack, alignment and scaled size', () => {
+    const { ctx, calls } = makeFakeCtx()
+    renderMap(
+      ctx,
+      baseModel({
+        texts: [
+          makeText({
+            x: 2,
+            y: 3,
+            content: 'Z',
+            style: {
+              ...baseStyle,
+              fontSize: 64,
+              fontFamily: 'mono',
+              bold: true,
+              italic: true,
+              align: 'center',
+            },
+          }),
+        ],
+      }),
+      viewport,
+    )
+    const fill = calls.find((c) => c.op === 'fillText')!
+    expect(fill.font).toContain('italic 700 32px')
+    expect(fill.font).toContain('monospace')
+    expect(fill.textAlign).toBe('center')
+    expect(fill.args).toEqual(['Z', 64, 96])
+
+    const { ctx: rightCtx, calls: rightCalls } = makeFakeCtx()
+    renderMap(
+      rightCtx,
+      baseModel({
+        texts: [
+          makeText({
+            style: { ...baseStyle, fontFamily: 'serif', align: 'right' },
+          }),
+        ],
+      }),
+      viewport,
+    )
+    const rightFill = rightCalls.find((c) => c.op === 'fillText')!
+    expect(rightFill.font).toContain('serif')
+    expect(rightFill.textAlign).toBe('right')
+  })
+
+  it('renders multiline text with 1.25 line height, centered on the anchor', () => {
+    const { ctx, calls } = makeFakeCtx()
+    renderMap(
+      ctx,
+      baseModel({
+        texts: [
+          makeText({
+            x: 1,
+            y: 2,
+            content: 'A\r\nB',
+            style: { ...baseStyle, fontSize: 64 },
+          }),
+        ],
+      }),
+      viewport,
+    )
+    // fontSize 64 → 32px; lineHeight = 40; anchor y = 64 → lines at 44 and 84.
+    const fills = calls.filter((c) => c.op === 'fillText')
+    expect(fills.map((c) => c.args)).toEqual([
+      ['A', 32, 44],
+      ['B', 32, 84],
+    ])
+    expect(calls.filter((c) => c.op === 'strokeText')).toHaveLength(2)
+  })
+
+  it('skips empty lines while preserving their line slot', () => {
+    const { ctx, calls } = makeFakeCtx()
+    renderMap(
+      ctx,
+      baseModel({
+        texts: [
+          makeText({
+            y: 2,
+            content: 'A\n\nB',
+            style: { ...baseStyle, fontSize: 64 },
+          }),
+        ],
+      }),
+      viewport,
+    )
+    const fills = calls.filter((c) => c.op === 'fillText')
+    expect(fills.map((c) => c.args)).toEqual([
+      ['A', 32, 24],
+      ['B', 32, 104],
+    ])
+  })
+
+  it('draws underlines for each non-empty line in both outline and fill passes', () => {
+    const { ctx, calls } = makeFakeCtx()
+    renderMap(
+      ctx,
+      baseModel({
+        texts: [
+          makeText({
+            x: 1,
+            y: 1,
+            content: 'AB',
+            style: { ...baseStyle, fontSize: 64, underline: true, align: 'right' },
+          }),
+        ],
+      }),
+      viewport,
+    )
+    // Screen font 32px; measured width = 2 * 32 * 0.6 = 38.4; right-aligned at x=32.
+    const lines = calls.filter((c) => c.op === 'stroke')
+    const outlineLine = lines.find((c) => c.fillStyle === TEXT_OUTLINE_COLOR)
+    const fillLine = lines.find((c) => c.fillStyle === TEXT_FILL_COLOR)
+    expect(outlineLine).toBeDefined()
+    expect(fillLine).toBeDefined()
+    const underlineY = 32 + 32 * 0.42
+    const textIndex = calls.findIndex((c) => c.op === 'strokeText')
+    const move = calls.slice(textIndex).find((c) => c.op === 'moveTo')!
+    const line = calls.slice(textIndex).find((c) => c.op === 'lineTo')!
+    expect(move.args[0]).toBeCloseTo(32 - 38.4)
+    expect(move.args[1]).toBeCloseTo(underlineY)
+    expect(line.args[0]).toBeCloseTo(32)
+    expect(line.args[1]).toBeCloseTo(underlineY)
+    // Underline has a white underlay pass and a black fill pass.
+    expect(
+      calls.filter((c) => c.op === 'stroke' && c.fillStyle === TEXT_OUTLINE_COLOR),
+    ).toHaveLength(1)
+    expect(calls.filter((c) => c.op === 'stroke' && c.fillStyle === TEXT_FILL_COLOR)).toHaveLength(
+      1,
+    )
+  })
+
+  it('saves and restores canvas state around the text pass', () => {
+    const { ctx, calls } = makeFakeCtx()
+    renderMap(ctx, baseModel({ texts: [makeText()] }), viewport)
+    const textIndex = calls.findIndex((c) => c.op === 'fillText')
+    const saveIndex = calls
+      .slice(0, textIndex)
+      .map((c) => c.op)
+      .lastIndexOf('save')
+    const restoreOffset = calls.slice(textIndex).findIndex((c) => c.op === 'restore')
+    expect(saveIndex).toBeGreaterThanOrEqual(0)
+    expect(restoreOffset).toBeGreaterThanOrEqual(0)
+    const restoreIndex = textIndex + restoreOffset
+    expect(saveIndex).toBeLessThan(textIndex)
+    expect(textIndex).toBeLessThan(restoreIndex)
   })
 })
 

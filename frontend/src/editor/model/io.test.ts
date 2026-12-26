@@ -71,6 +71,21 @@ function richModel(): MapModel {
     scale: { w: 2, h: 1 },
   })
   model = applyCommand(model, { kind: 'addLight', x: 3, y: 3, radius: 6, color: '#ffdd88' })
+  model = applyCommand(model, {
+    kind: 'addText',
+    id: 't1',
+    x: 2.5,
+    y: 3.25,
+    content: 'Hello\nworld',
+    style: {
+      fontSize: 32,
+      fontFamily: 'serif',
+      bold: true,
+      italic: true,
+      underline: true,
+      align: 'center',
+    },
+  })
   return model
 }
 
@@ -78,7 +93,7 @@ function rawOf(model: MapModel): Record<string, unknown> {
   return JSON.parse(serializeMap(model)) as Record<string, unknown>
 }
 
-describe('serializeMap / deserializeMap (v6)', () => {
+describe('serializeMap / deserializeMap (v7)', () => {
   it('roundtrips a rich model', () => {
     const model = richModel()
     const restored = deserializeMap(serializeMap(model))
@@ -90,9 +105,9 @@ describe('serializeMap / deserializeMap (v6)', () => {
     expect(deserializeMap(serializeMap(model))).toEqual(model)
   })
 
-  it('writes version 6 and grid as an object', () => {
+  it('writes version 7 and grid as an object', () => {
     const raw = rawOf(createEmptyMap(5, 5, 40))
-    expect(raw.version).toBe(6)
+    expect(raw.version).toBe(7)
     expect(raw.grid).toEqual({ width: 5, height: 5, cellSize: 40 })
   })
 
@@ -221,6 +236,9 @@ describe('deserializeMap rejects malformed sections', () => {
     )
     expect(() => deserializeMap(JSON.stringify(withRaw((raw) => (raw.lights = {}))))).toThrow(
       /lights must be an array/,
+    )
+    expect(() => deserializeMap(JSON.stringify(withRaw((raw) => (raw.texts = {}))))).toThrow(
+      /texts must be an array/,
     )
   })
 
@@ -422,6 +440,73 @@ describe('deserializeMap rejects malformed sections', () => {
       ),
     )
     expect(loaded.objects).toHaveLength(2)
+  })
+
+  it('rejects malformed text entries (id, anchor, content, style)', () => {
+    const mutateText = (mutate: (text: Record<string, unknown>) => void) =>
+      JSON.stringify(withRaw((raw) => mutate((raw.texts as Record<string, unknown>[])[0])))
+    expect(() => deserializeMap(mutateText((text) => (text.id = '')))).toThrow(/Text id/)
+    expect(() =>
+      deserializeMap(
+        JSON.stringify(
+          withRaw((raw) => {
+            const texts = raw.texts as Record<string, unknown>[]
+            texts.push({ ...texts[0] })
+          }),
+        ),
+      ),
+    ).toThrow(/Duplicate text id/)
+    expect(() => deserializeMap(mutateText((text) => (text.x = -1)))).toThrow(/anchor/)
+    expect(() => deserializeMap(mutateText((text) => (text.y = 20)))).toThrow(/anchor/)
+    expect(() => deserializeMap(mutateText((text) => (text.x = null)))).toThrow(/anchor/)
+    expect(() => deserializeMap(mutateText((text) => (text.content = '   ')))).toThrow(/content/)
+    expect(() => deserializeMap(mutateText((text) => (text.content = 'x'.repeat(201))))).toThrow(
+      /content/,
+    )
+    expect(() => deserializeMap(mutateText((text) => (text.style = null)))).toThrow(/style/)
+    expect(() => deserializeMap(mutateText((text) => (text.style = [])))).toThrow(/style/)
+    expect(() =>
+      deserializeMap(mutateText((text) => ((text.style as Record<string, unknown>).fontSize = 7))),
+    ).toThrow(/fontSize/)
+    expect(() =>
+      deserializeMap(
+        mutateText((text) => ((text.style as Record<string, unknown>).fontSize = 12.5)),
+      ),
+    ).toThrow(/fontSize/)
+    expect(() =>
+      deserializeMap(
+        mutateText((text) => ((text.style as Record<string, unknown>).fontFamily = 'comic')),
+      ),
+    ).toThrow(/fontFamily/)
+    expect(() =>
+      deserializeMap(mutateText((text) => ((text.style as Record<string, unknown>).bold = 'yes'))),
+    ).toThrow(/flags/)
+    expect(() =>
+      deserializeMap(
+        mutateText((text) => ((text.style as Record<string, unknown>).align = 'justify')),
+      ),
+    ).toThrow(/align/)
+  })
+
+  it('round-trips a non-default text style and float anchor', () => {
+    const model = applyCommand(createEmptyMap(8, 8, 64), {
+      kind: 'addText',
+      id: 'label',
+      x: 1.5,
+      y: 2.25,
+      content: 'Line 1\nLine 2',
+      style: { fontSize: 48, fontFamily: 'mono', italic: true, align: 'right' },
+    })
+    const restored = deserializeMap(serializeMap(model))
+    expect(restored.texts).toEqual(model.texts)
+    expect(restored.texts[0].style).toEqual({
+      fontSize: 48,
+      fontFamily: 'mono',
+      bold: false,
+      italic: true,
+      underline: false,
+      align: 'right',
+    })
   })
 
   it('rejects a light with a bad radius, color or duplicate id', () => {

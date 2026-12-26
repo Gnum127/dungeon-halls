@@ -12,6 +12,16 @@ import { isAutoWallSegmentId } from './autoWalls'
 import { assertValidWallSegment } from './wallSegments'
 import { assertValidDoor, createDoor, findDoorById } from './doors'
 import { assertValidStairsPolygon, createStairsPolygon } from './stairs'
+import {
+  DEFAULT_TEXT_STYLE,
+  MAX_TEXT_LENGTH,
+  applyTextStylePatch,
+  assertValidMapText,
+  cloneMapText,
+  createMapText,
+  isTextAnchorInBounds,
+  isValidTextContent,
+} from './text'
 import { isMapDimension } from '@/config/map.config'
 import { MAP_VERSION } from './types'
 import type { MapGrid, MapModel } from './types'
@@ -19,6 +29,7 @@ import type { TerrainRegion } from './regions'
 import type { WallSegment } from './wallSegments'
 import type { Door } from './doors'
 import type { StairsPolygon } from './stairs'
+import type { MapText, TextStyle } from './text'
 import type { MapLight } from './lights'
 import type { MapObject, ObjectRotation, ObjectScale } from './types'
 import type { Point } from '@/shared/point'
@@ -31,7 +42,8 @@ export interface WallUpdate {
 
 /**
  * Полная замена документа (результат генерации/загрузки): атомарно заменяет
- * сетку, регионы, стены, двери, лестницы, объекты и свет; одна запись истории.
+ * сетку, регионы, стены, двери, лестницы, объекты, надписи и свет; одна запись
+ * истории.
  */
 export interface MapSnapshot {
   readonly grid: MapGrid
@@ -40,6 +52,7 @@ export interface MapSnapshot {
   readonly doors: readonly Door[]
   readonly stairs: readonly StairsPolygon[]
   readonly objects: readonly MapObject[]
+  readonly texts: readonly MapText[]
   readonly lights: readonly MapLight[]
 }
 
@@ -110,6 +123,24 @@ export type Command =
     }
   | { readonly kind: 'setDoorImage'; readonly id: string; readonly imageId: string }
   | {
+      readonly kind: 'addText'
+      /** Явный id (для инструмента/тестов); по умолчанию генерируется. */
+      readonly id?: string
+      readonly x: number
+      readonly y: number
+      readonly content: string
+      /** Частичный стиль; незаданные поля берутся из DEFAULT_TEXT_STYLE. */
+      readonly style?: Partial<TextStyle>
+    }
+  | { readonly kind: 'moveText'; readonly id: string; readonly x: number; readonly y: number }
+  | { readonly kind: 'setTextContent'; readonly id: string; readonly content: string }
+  | {
+      readonly kind: 'setTextStyle'
+      readonly id: string
+      readonly patch: Partial<TextStyle>
+    }
+  | { readonly kind: 'removeText'; readonly id: string }
+  | {
       readonly kind: 'addLight'
       readonly x: number
       readonly y: number
@@ -158,6 +189,10 @@ function cloneObject(object: MapObject): MapObject {
 
 function cloneLight(light: MapLight): MapLight {
   return { ...light }
+}
+
+function findTextById(texts: readonly MapText[], id: string): MapText | undefined {
+  return texts.find((text) => text.id === id)
 }
 
 // --- Валидация ---
@@ -268,6 +303,7 @@ function validateSnapshot(snapshot: MapSnapshot): void {
   assertUniqueIds(snapshot.doors, 'door')
   assertUniqueIds(snapshot.stairs, 'stairs')
   assertUniqueIdsObjects(snapshot.objects)
+  assertUniqueIds(snapshot.texts, 'text')
   assertUniqueIdsLights(snapshot.lights)
 
   for (const region of snapshot.regions) {
@@ -285,6 +321,9 @@ function validateSnapshot(snapshot: MapSnapshot): void {
 
   for (const object of snapshot.objects) {
     assertValidObject(object)
+  }
+  for (const text of snapshot.texts) {
+    assertValidMapText(text, grid)
   }
   for (const light of snapshot.lights) {
     assertValidLight(light, grid)
@@ -549,6 +588,83 @@ function setDoorImage(model: MapModel, id: string, imageId: string): MapModel {
   }
 }
 
+function addText(
+  model: MapModel,
+  id: string | undefined,
+  x: number,
+  y: number,
+  content: string,
+  stylePatch: Partial<TextStyle> | undefined,
+): MapModel {
+  const style =
+    stylePatch !== undefined
+      ? applyTextStylePatch(DEFAULT_TEXT_STYLE, stylePatch)
+      : DEFAULT_TEXT_STYLE
+  const text = createMapText(x, y, content, style, id)
+  assertValidMapText(text, model.grid)
+  if (findTextById(model.texts, text.id)) {
+    throw new RangeError(`Duplicate text id: ${text.id}`)
+  }
+  return { ...model, texts: [...model.texts, cloneMapText(text)] }
+}
+
+function moveText(model: MapModel, id: string, x: number, y: number): MapModel {
+  const text = findTextById(model.texts, id)
+  if (!text) {
+    throw new RangeError(`Text ${id} not found`)
+  }
+  if (text.x === x && text.y === y) return model
+  if (!isTextAnchorInBounds(model.grid, x, y)) {
+    throw new RangeError(`Text ${id} anchor (${x}, ${y}) is outside the map`)
+  }
+  const moved: MapText = { ...text, x, y }
+  return {
+    ...model,
+    texts: model.texts.map((candidate) => (candidate.id === id ? moved : candidate)),
+  }
+}
+
+function setTextContent(model: MapModel, id: string, content: string): MapModel {
+  const text = findTextById(model.texts, id)
+  if (!text) {
+    throw new RangeError(`Text ${id} not found`)
+  }
+  if (!isValidTextContent(content)) {
+    throw new RangeError(
+      `Text ${id} content must be non-empty and at most ${MAX_TEXT_LENGTH} characters`,
+    )
+  }
+  if (text.content === content) return model
+  return {
+    ...model,
+    texts: model.texts.map((candidate) =>
+      candidate.id === id ? { ...candidate, content } : candidate,
+    ),
+  }
+}
+
+function setTextStyle(model: MapModel, id: string, patch: Partial<TextStyle>): MapModel {
+  const text = findTextById(model.texts, id)
+  if (!text) {
+    throw new RangeError(`Text ${id} not found`)
+  }
+  const style = applyTextStylePatch(text.style, patch)
+  if (deepEqual(style, text.style)) return model
+  return {
+    ...model,
+    texts: model.texts.map((candidate) =>
+      candidate.id === id ? { ...candidate, style } : candidate,
+    ),
+  }
+}
+
+function removeText(model: MapModel, id: string): MapModel {
+  if (!findTextById(model.texts, id)) {
+    throw new RangeError(`Text ${id} not found`)
+  }
+  return { ...model, texts: model.texts.filter((text) => text.id !== id) }
+}
+
 function addLight(model: MapModel, x: number, y: number, radius: number, color: string): MapModel {
   assertCellInside(model, x, y)
   if (!isValidLightRadius(radius)) {
@@ -580,6 +696,7 @@ function replaceMap(model: MapModel, snapshot: MapSnapshot): MapModel {
     deepEqual(model.doors, snapshot.doors) &&
     deepEqual(model.stairs, snapshot.stairs) &&
     deepEqual(model.objects, snapshot.objects) &&
+    deepEqual(model.texts, snapshot.texts) &&
     deepEqual(model.lights, snapshot.lights)
   if (identical) return model
 
@@ -591,6 +708,7 @@ function replaceMap(model: MapModel, snapshot: MapSnapshot): MapModel {
     doors: snapshot.doors.map(cloneDoor),
     stairs: snapshot.stairs.map(cloneStairs),
     objects: snapshot.objects.map(cloneObject),
+    texts: snapshot.texts.map(cloneMapText),
     lights: snapshot.lights.map(cloneLight),
   }
 }
@@ -645,6 +763,16 @@ export function applyCommand(model: MapModel, command: Command): MapModel {
       })
     case 'setDoorImage':
       return setDoorImage(model, command.id, command.imageId)
+    case 'addText':
+      return addText(model, command.id, command.x, command.y, command.content, command.style)
+    case 'moveText':
+      return moveText(model, command.id, command.x, command.y)
+    case 'setTextContent':
+      return setTextContent(model, command.id, command.content)
+    case 'setTextStyle':
+      return setTextStyle(model, command.id, command.patch)
+    case 'removeText':
+      return removeText(model, command.id)
     case 'addLight':
       return addLight(model, command.x, command.y, command.radius, command.color)
     case 'removeLight':

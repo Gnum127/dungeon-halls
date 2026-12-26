@@ -2,6 +2,8 @@ import { isKnownKind, OBJECT_COLORS } from '../model/objects'
 import { regionBounds } from '../model/regions'
 import { gridPoints } from '../model/coverage'
 import { doorLength, DOOR_THICKNESS_FRACTION } from '../model/doors'
+import { TEXT_LINE_HEIGHT, splitTextLines, textWorldFontSize } from '../model/text'
+import type { MapText, TextFontFamily } from '../model/text'
 import type { WallSegment } from '../model/wallSegments'
 import type { MapModel } from '../model/types'
 import type { TerrainRegion } from '../model/regions'
@@ -26,6 +28,8 @@ import {
   STAIRS_FILL_COLOR,
   STAIRS_OUTLINE_COLOR,
   STAIRS_STEP_COLOR,
+  TEXT_FILL_COLOR,
+  TEXT_OUTLINE_COLOR,
   TILE_COLORS,
   WALL_COLOR,
 } from './colors'
@@ -111,6 +115,11 @@ export function renderMap(
 
   if (options?.includeLight !== false) {
     drawLights(ctx, model, viewport)
+  }
+
+  // Надписи — поверх всех слоёв (включая свет), чтобы текст всегда читался.
+  for (const text of model.texts) {
+    drawText(ctx, text, viewport)
   }
 }
 
@@ -403,6 +412,108 @@ function drawDoor(
     ctx.fillRect(0, -thickness / 2, length, thickness)
   }
 
+  ctx.restore()
+}
+
+/** Толщина белой обводки букв в долях экранного размера шрифта (минимум 2px). */
+export const TEXT_OUTLINE_WIDTH_RATIO = 0.16
+/** Толщина чёрной линии подчёркивания в долях размера шрифта (минимум 1px). */
+export const TEXT_UNDERLINE_WIDTH_RATIO = 0.08
+/** Смещение линии подчёркивания вниз от центра строки (доли размера шрифта). */
+export const TEXT_UNDERLINE_OFFSET_RATIO = 0.42
+
+/** Системные стеки шрифтов (без внешних зависимостей и загрузки веб-шрифтов). */
+export const TEXT_FONT_STACKS: Record<TextFontFamily, string> = {
+  sans: 'system-ui, "Segoe UI", Arial, sans-serif',
+  serif: 'Georgia, "Times New Roman", serif',
+  mono: 'ui-monospace, Consolas, "Courier New", monospace',
+}
+
+/** CSS-строка `font` для надписи; размер — экранные px (`fontSize` при базовой клетке). */
+export function textFontString(text: MapText, screenFontSize: number): string {
+  const italic = text.style.italic ? 'italic ' : ''
+  const weight = text.style.bold ? '700 ' : '400 '
+  return `${italic}${weight}${screenFontSize}px ${TEXT_FONT_STACKS[text.style.fontFamily]}`
+}
+
+/**
+ * Надпись: многострочный текст с якорем в float-клетках. Блок строк
+ * центрируется по вертикали относительно якоря, `align` задаёт выравнивание
+ * строк по горизонтали. Сначала белая обводка-контур (`strokeText`, острые
+ * стыки miter), затем чёрная заливка (`fillText`) — без фоновой плашки.
+ * Подчёркивание рисуется вручную по `measureText` (canvas его не умеет):
+ * белая подложка в первом проходе, чёрная линия во втором.
+ */
+function drawText(ctx: CanvasRenderingContext2D, text: MapText, viewport: Viewport): void {
+  const { cellSize, offsetX, offsetY } = viewport
+  const lines = splitTextLines(text.content)
+  if (lines.length === 0) return
+
+  const screenFontSize = textWorldFontSize(text.style) * cellSize
+  if (!Number.isFinite(screenFontSize) || screenFontSize <= 0) return
+
+  const anchorX = text.x * cellSize - offsetX
+  const anchorY = text.y * cellSize - offsetY
+  const lineHeight = screenFontSize * TEXT_LINE_HEIGHT
+  const top = anchorY - ((lines.length - 1) * lineHeight) / 2
+  const outlineWidth = Math.max(2, screenFontSize * TEXT_OUTLINE_WIDTH_RATIO)
+  const underlineWidth = Math.max(1, screenFontSize * TEXT_UNDERLINE_WIDTH_RATIO)
+  const underlineOffset = screenFontSize * TEXT_UNDERLINE_OFFSET_RATIO
+
+  const lineX = (width: number): number => {
+    if (text.style.align === 'center') return anchorX - width / 2
+    if (text.style.align === 'right') return anchorX - width
+    return anchorX
+  }
+
+  ctx.save()
+  ctx.font = textFontString(text, screenFontSize)
+  ctx.textAlign =
+    text.style.align === 'center' ? 'center' : text.style.align === 'right' ? 'right' : 'left'
+  ctx.textBaseline = 'middle'
+  ctx.lineJoin = 'miter'
+  ctx.miterLimit = 2
+
+  const measureUnderline = (
+    line: string,
+    y: number,
+  ): { left: number; right: number; y: number } => {
+    const width = ctx.measureText(line).width
+    return { left: lineX(width), right: lineX(width) + width, y: y + underlineOffset }
+  }
+
+  // Проход 1: белый контур букв (и подложка подчёркивания).
+  ctx.strokeStyle = TEXT_OUTLINE_COLOR
+  ctx.lineWidth = outlineWidth
+  lines.forEach((line, index) => {
+    if (line.length === 0) return
+    const y = top + index * lineHeight
+    ctx.strokeText(line, anchorX, y)
+    if (text.style.underline) {
+      const segment = measureUnderline(line, y)
+      ctx.beginPath()
+      ctx.moveTo(segment.left, segment.y)
+      ctx.lineTo(segment.right, segment.y)
+      ctx.stroke()
+    }
+  })
+
+  // Проход 2: чёрная заливка букв (и тонкое подчёркивание).
+  ctx.fillStyle = TEXT_FILL_COLOR
+  ctx.strokeStyle = TEXT_FILL_COLOR
+  ctx.lineWidth = underlineWidth
+  lines.forEach((line, index) => {
+    if (line.length === 0) return
+    const y = top + index * lineHeight
+    ctx.fillText(line, anchorX, y)
+    if (text.style.underline) {
+      const segment = measureUnderline(line, y)
+      ctx.beginPath()
+      ctx.moveTo(segment.left, segment.y)
+      ctx.lineTo(segment.right, segment.y)
+      ctx.stroke()
+    }
+  })
   ctx.restore()
 }
 

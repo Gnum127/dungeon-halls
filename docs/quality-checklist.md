@@ -37,7 +37,17 @@
 - [ ] Все строки через `t()`; ключи добавлены в `ru.json` И `en.json`
 - [ ] Стили в CSS Modules; цвета/отступы через переменные `:root`
 - [ ] Интерактивный компонент имеет RTL-тест
-- [ ] Критичные действия доступны с клавиатуры (undo/redo, выбор инструмента)
+- [ ] Критичные действия доступны с клавиатуры (undo/redo, выбор инструмента,
+      `T` — текст)
+- [ ] Текст: кнопка «Т» в `BottomBar`; инструмент `text` ставит надпись и
+      переводит в «Курсор» с выделением; `TextPopup` над надписью (черновик
+      коммитится на blur/`Ctrl+Enter`, пустой/длинный отклоняется, `Esc`
+      отменяет; позиция клампится по краям вьюпорта) и `ToolParams` используют
+      общий `TextStyleControls`; правки из попапа идут через `EditorPage` без
+      `store.dispatch` в JSX; стиль выделенной надписи запоминается для новых;
+      ввод размера шрифта посимвольно не откатывается (строковый черновик,
+      невалидный сбрасывается на blur); `Delete`/`Backspace` удаляет выделенный
+      текст; ключи i18n синхронно в `ru.json` и `en.json`
 
 ## Canvas и рендер
 
@@ -48,7 +58,7 @@
       (зум ≠ 1, скролл)
 - [ ] Перерисовка подписана на стор, лишних циклов рендера React нет
 
-## Векторная модель (MapModel v6)
+## Векторная модель (MapModel v7)
 
 - [ ] `TerrainRegion`: ≥3 вершин, полигон не самопересекается (валидация →
       `RangeError`); `zOrder` нового региона = `max(zOrder) + 1`
@@ -63,12 +73,20 @@
 - [ ] `MapObject`: `imageId` — вариант своего вида (`isVariantOfKind`); `scale` —
       конечные числа > 0 (минимум `MIN_OBJECT_SCALE` 0.25 задаёт ресайз);
       `rotation` — конечное число; коллизии не проверяются (place/move/IO)
+- [ ] `MapText`: `id` непустой и уникальный; `x`/`y` конечны и в
+      `[0,width)×[0,height)`; `content` непустой после trim и ≤ 200; `style` —
+      полный `TextStyle`: `fontSize` целое 8…128, `fontFamily` из
+      `sans`/`serif`/`mono`, `bold`/`italic`/`underline` boolean, `align` из
+      `left`/`center`/`right` (валидация в модели, командах, IO и snapshot)
 - [ ] Команды-правки: `setDoorPoints`, `setDoorImage`, `setStairsPolygon`,
-      `setObjectImage`, `setObjectScale`, `setObjectRotation`, `setObjectBounds`
+      `setObjectImage`, `setObjectScale`, `setObjectRotation`, `setObjectBounds`,
+      `addText`, `moveText`, `setTextContent`, `setTextStyle`, `removeText`
+      (no-op при неизменных значениях, `setTextStyle` — patch)
 - [ ] `addRegionWithWalls` — одна запись истории (undo возвращает регион и стены)
 - [ ] `replaceMap` атомарно заменяет все коллекции; `setWalls`/`replaceWallLayer`
       не каскадят двери; no-op не пишет историю
-- [ ] IO: только v6, чужая версия → `MapLoadError`; roundtrip детерминирован
+- [ ] IO: только v7, чужая версия → `MapLoadError`; roundtrip детерминирован,
+      включая `texts` со стилем и float-якорем
 - [ ] Авто-стены: один `WallSegment` на замкнутый контур; вложенные контуры —
       отдельные сегменты; `empty` вычитается (painter-order по `zOrder`); id
       детерминированы; ручные стены сохраняются
@@ -76,7 +94,8 @@
 ## Векторный рендер (`editor/render/`)
 
 - [ ] Порядок слоёв: фон → регионы (по `zOrder`) → лестницы → линии сетки →
-      точки сетки → объекты → стены → двери → свет (в печати — по флагу)
+      точки сетки → объекты → стены → двери → свет (в печати — по флагу) →
+      текстовые надписи (всегда поверх)
 - [ ] Линии сетки: белая подложка шире + тёмная линия поверх (`GRID_LINE_*`),
       поверх текстур и лестниц, под точками и объектами; SVG-паритет (`<line>`)
 - [ ] Точечная сетка: `gridPoints`/`coverageGridPoints`/`allGridPoints` —
@@ -99,9 +118,15 @@
       + три хендла (`drawStairsSelection`), тянется за `start`/`base`/`end`
       (`setStairsPolygon`, `stairsHandleAt`)
 - [ ] Culling: регионы/стены вне viewport не рисуются (по bounding-box)
+- [ ] Надписи: белая обводка-контур глифов (`strokeText`, miter) и только затем
+      чёрная заливка (`fillText`), без фоновой плашки; многострочность (CRLF/CR →
+      LF, пустые строки сохраняют слот), `TEXT_LINE_HEIGHT = 1.25`, выравнивание
+      относительно якоря, подчёркивание по `measureText`; размер шрифта
+      масштабируется от `cellSize`; цвета только из `render/colors.ts`
 - [ ] Выделение: объект — рамка по footprint + 4 угловых хендла + хендл поворота
       над объектом (`drawObjectSelection`, `selectionHighlight.ts`); дверь —
-      полоса `a`–`b`; лестница — `stairsHighlight.ts`. Резолв изображения
+      полоса `a`–`b`; текст — рамка по `textBounds` + маркер якоря без хендлов
+      (`drawTextSelection`); лестница — `stairsHighlight.ts`. Резолв изображения
       объекта: `imageId` → `objectTextures[imageId]` → цвет
 - [ ] FakeCtx-тесты на каждый элемент рендера (регион, стена, дверь, лестница, тайлинг)
 
@@ -147,6 +172,10 @@
 - [ ] Единственные источники: цвета из `render/colors.ts`, геометрия
       стен/дверей/лестниц из рендер-модуля; палитра/геометрия не дублируются
 - [ ] Детерминизм SVG: фиксированный формат чисел, тест «байт в байт»
+- [ ] SVG-надписи: `<text>` с чёрной заливкой и белой обводкой
+      (`paint-order="stroke"`, miter), `text-anchor` по `align`,
+      `dominant-baseline="central"`, подчёркивание `<line>` (белая подложка +
+      чёрная линия), XML-экранирование содержимого; последний слой (поверх света)
 - [ ] Свет в печати только по флагу (`includeLight`, default off) — флаг доходит
       и до SVG, и до PDF-рендера (тесты обоих путей)
 - [ ] PDF square-only: дизейбл с подсказкой + `RangeError`-guard; страницы

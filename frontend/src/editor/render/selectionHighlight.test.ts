@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { drawDoorSelection, drawObjectSelection } from './selectionHighlight'
+import { drawDoorSelection, drawObjectSelection, drawTextSelection } from './selectionHighlight'
 import { HIGHLIGHT_COLOR, HIGHLIGHT_FILL_COLOR } from './colors'
 import { makeFakeCtx } from './testFakeCtx'
+import { textBounds } from '../model/text'
+import type { MapText } from '../model/text'
 import type { Viewport } from './viewport'
 
 const viewport: Viewport = { width: 256, height: 256, cellSize: 32, offsetX: 0, offsetY: 0 }
@@ -73,5 +75,62 @@ describe('drawDoorSelection', () => {
     expect(move?.args).toEqual([32, 32])
     expect(line?.args).toEqual([96, 32])
     expect(calls.find((c) => c.op === 'stroke')?.fillStyle).toBe(HIGHLIGHT_COLOR)
+  })
+})
+
+describe('drawTextSelection', () => {
+  const text: MapText = {
+    id: 't1',
+    x: 2,
+    y: 1.5,
+    content: 'Hi',
+    style: {
+      fontSize: 32,
+      fontFamily: 'sans',
+      bold: false,
+      italic: false,
+      underline: false,
+      align: 'left',
+    },
+  }
+
+  it('draws a highlight frame over the approximate text bounds and an anchor marker', () => {
+    const { ctx, raw, calls } = makeFakeCtx()
+    drawTextSelection(ctx, text, viewport)
+
+    const bounds = textBounds(text)
+    const expectedRect = [
+      bounds.x * viewport.cellSize,
+      bounds.y * viewport.cellSize,
+      bounds.width * viewport.cellSize,
+      bounds.height * viewport.cellSize,
+    ]
+    const fill = calls.find((c) => c.op === 'fillRect' && c.fillStyle === HIGHLIGHT_FILL_COLOR)
+    expect(fill?.args).toEqual(expectedRect)
+    const frame = calls.find((c) => c.op === 'strokeRect')
+    expect(frame?.args).toEqual(expectedRect)
+    expect(raw.strokeStyle).toBe(HIGHLIGHT_COLOR)
+    // Anchor marker: filled circle at the float anchor (no resize/rotate handles).
+    const marker = calls.find((c) => c.op === 'arc')
+    expect(marker?.args[0]).toBe(2 * viewport.cellSize)
+    expect(marker?.args[1]).toBe(1.5 * viewport.cellSize)
+    expect(calls.filter((c) => c.op === 'arc')).toHaveLength(1)
+    expect(calls.filter((c) => c.op === 'fillRect')).toHaveLength(1)
+  })
+
+  it('applies the viewport offset to both frame and anchor', () => {
+    const { ctx, calls } = makeFakeCtx()
+    const shifted: Viewport = { ...viewport, offsetX: 10, offsetY: 20 }
+    drawTextSelection(ctx, text, shifted)
+    const bounds = textBounds(text)
+    expect(calls.find((c) => c.op === 'strokeRect')?.args).toEqual([
+      bounds.x * viewport.cellSize - 10,
+      bounds.y * viewport.cellSize - 20,
+      bounds.width * viewport.cellSize,
+      bounds.height * viewport.cellSize,
+    ])
+    const marker = calls.find((c) => c.op === 'arc')
+    expect(marker?.args[0]).toBe(2 * viewport.cellSize - 10)
+    expect(marker?.args[1]).toBe(1.5 * viewport.cellSize - 20)
   })
 })

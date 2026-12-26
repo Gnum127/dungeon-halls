@@ -1,5 +1,7 @@
 import { HIGHLIGHT_COLOR, HIGHLIGHT_FILL_COLOR } from './colors'
 import { resizeHandlePoints, rotationHandlePoint } from '../model/selection'
+import { textBounds } from '../model/text'
+import type { MapText } from '../model/text'
 import type { MapModel } from '../model/types'
 import type { Viewport } from './viewport'
 
@@ -80,5 +82,39 @@ export function drawDoorSelection(
       handle,
     )
   }
+  ctx.restore()
+}
+
+/**
+ * Подсветка выделенной надписи (этап 37): рамка по приближённым границам
+ * текста (как в `textBounds`) и маленький маркер якоря. Хендлов ресайза и
+ * поворота у текста нет — он перетаскивается целиком.
+ */
+export function drawTextSelection(
+  ctx: CanvasRenderingContext2D,
+  text: MapText,
+  viewport: Viewport,
+): void {
+  const { cellSize, offsetX, offsetY } = viewport
+  const bounds = textBounds(text)
+  const x = bounds.x * cellSize - offsetX
+  const y = bounds.y * cellSize - offsetY
+  const w = bounds.width * cellSize
+  const h = bounds.height * cellSize
+
+  ctx.save()
+  ctx.fillStyle = HIGHLIGHT_FILL_COLOR
+  ctx.fillRect(x, y, w, h)
+  ctx.strokeStyle = HIGHLIGHT_COLOR
+  ctx.lineWidth = FRAME_WIDTH
+  ctx.strokeRect(x, y, w, h)
+
+  const marker = Math.max(4, cellSize * 0.12)
+  const anchorX = text.x * cellSize - offsetX
+  const anchorY = text.y * cellSize - offsetY
+  ctx.fillStyle = HIGHLIGHT_COLOR
+  ctx.beginPath()
+  ctx.arc(anchorX, anchorY, marker / 2, 0, Math.PI * 2)
+  ctx.fill()
   ctx.restore()
 }

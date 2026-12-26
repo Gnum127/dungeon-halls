@@ -11,7 +11,7 @@ src/
   app/        композиция: провайдеры, оболочка, глобальные стили, i18n
   config/     константы (размеры карты, лимиты)
   editor/     фича «редактор карты»
-    model/    MapModel v6, сущности, команды, IO — без React/DOM/Canvas
+    model/    MapModel v7, сущности, команды, IO — без React/DOM/Canvas
     store/    EditorStore, useEditor
     hooks/    хуки canvas-взаимодействия
     tools/    чистые хелперы инструментов и экспорта
@@ -64,8 +64,8 @@ src/
 
 ## Данные и сериализация
 
-- Модель сериализуется в JSON как есть (MapModel v6).
-- Загрузка — строгая валидация схемы v6; версия ≠ 6 → `MapLoadError`.
+- Модель сериализуется в JSON как есть (MapModel v7).
+- Загрузка — строгая валидация схемы v7; версия ≠ 7 → `MapLoadError`.
 - Миграции старых форматов не поддерживаются (релиза не было).
 - Полигоны — `number[][]` (пары `[x, y]`). Чтение/запись — только `model/io.ts`.
 
@@ -87,6 +87,31 @@ src/
   ручные стены сохраняются (`replaceWallLayer`).
 - Регион и стены коммитятся одной составной командой `addRegionWithWalls`.
 
+## Текст на карте (этап 37)
+
+- Модель: `MapText { id, x, y, content, style }`; валидаторы/границы — только в
+  `model/text.ts`, команды — `addText`/`moveText`/`setTextContent`/`setTextStyle`/
+  `removeText`; якорь в границах карты, `content` ≤ 200 после trim, id уникален.
+- Стиль `TextStyle` — системные стеки `TEXT_FONT_STACKS` (`sans`/`serif`/`mono`,
+  без внешних шрифтов и зависимостей), `fontSize` — целое 8…128 (экранные px при
+  клетке 64), `align`, `bold`/`italic`/`underline`.
+- Рендер: надписи поверх всех слоёв (после света); сначала белая обводка-контур
+  глифов (`strokeText`), затем чёрная заливка (`fillText`); фоновой плашки нет;
+  подчёркивание рисуется вручную по `measureText`; цвета — `TEXT_FILL_COLOR`/
+  `TEXT_OUTLINE_COLOR` из `render/colors.ts`. Canvas и SVG-печать следуют одной
+  геометрии (`splitTextLines`, `TEXT_LINE_HEIGHT`, `textWorldFontSize`).
+- UI: стиль новой надписи — в инструменте `text` (`ToolParams` → `TextStyleControls`),
+  выделенной — в `ToolParams` и во всплывающей `TextPopup` над надписью (общий
+  компонент `TextStyleControls`). Правки из `TextPopup` идут через колбэки
+  `CanvasView` в `EditorPage` (`changeSelectedTextContent`, `changeTextStyle`), без
+  `store.dispatch` в JSX; стиль, изменённый у выделенной надписи (в том числе из
+  попапа), запоминается как стиль для новых. `TextStyleControls` — `key` по id
+  текста и строковый черновик размера шрифта, чтобы промежуточный ввод не
+  откатывался контролируемым полем. Inline-стили `TextPopup` допустимы только для
+  динамики позиционирования над canvas (кламп по краям вьюпорта); черновики
+  содержимого и размера синхронизируются без `useEffect` с setState (сброс во
+  время рендера по смене пропа).
+
 ## Тема оформления
 
 - UI-токены — в `src/index.css` (`:root`): `--bg`, `--surface`, `--border`,
@@ -99,7 +124,8 @@ src/
 
 - `any`, `enum` (только union-типы / `as const`), классовые компоненты.
 - Русский текст в JSX вне `ru.json`; ключи добавлять сразу в `ru.json` и `en.json`.
-- Inline-стили, кроме динамики canvas (координаты, размеры) и data-driven значений палитры.
+- Inline-стили, кроме динамики canvas (координаты, размеры, позиция всплывающей панели) и data-driven значений палитры.
+- Внешние шрифты/иконочные зависимости для текста — только системные стеки.
 - Взаимные импорты фич, импорт мимо публичного `index.ts`.
 - Возврат удалённого: `gridType`/гексы, `WallEdge`/`WallSide`, клеточные тайлы
   в модели, UVTT, `openAngle` у двери, `element-images`/`defaultImage`/`imagePool`.

@@ -11,6 +11,7 @@ export interface BottomBarProps {
   onSelectPolygon: () => void
   onSelectStairs: () => void
   onSelectDoor: () => void
+  onSelectText: () => void
 }
 
 function CursorIcon() {
@@ -45,6 +46,17 @@ function DoorIcon() {
       <path d="M6 20V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v14" />
       <path d="M4 20h16" />
       <path d="M14 12h.01" />
+    </g>
+  )
+}
+
+/** Иконка «Т»: буква как глиф текста (не stroke-контур, поэтому залита). */
+function TextIcon() {
+  return (
+    <g fill="currentColor" stroke="none">
+      <rect x="4" y="4" width="16" height="3" />
+      <rect x="10.5" y="4" width="3" height="16" />
+      <rect x="8" y="18" width="8" height="2" />
     </g>
   )
 }
@@ -104,6 +116,13 @@ export function BottomBar(props: BottomBarProps) {
       icon: <DoorIcon />,
       active: activeTool.type === 'door',
       onClick: props.onSelectDoor,
+    },
+    {
+      key: 'text',
+      labelKey: 'editor.bottomBar.text',
+      icon: <TextIcon />,
+      active: activeTool.type === 'text',
+      onClick: props.onSelectText,
     },
   ]
 

@@ -132,6 +132,7 @@ describe('EditorStore', () => {
         doors: [],
         stairs: [],
         objects: [],
+        texts: [],
         lights: [],
       },
     })

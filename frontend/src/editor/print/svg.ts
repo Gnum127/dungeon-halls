@@ -20,10 +20,20 @@ import {
   STAIRS_FILL_COLOR,
   STAIRS_OUTLINE_COLOR,
   STAIRS_STEP_COLOR,
+  TEXT_FILL_COLOR,
+  TEXT_OUTLINE_COLOR,
   TILE_COLORS,
   WALL_COLOR,
 } from '../render/colors'
 import { cellCenterAt, DOOR_GAP_CLEARANCE, stairsStepSegments, wallRuns } from '../render/geometry'
+import { TEXT_CHAR_WIDTH_RATIO, TEXT_LINE_HEIGHT, splitTextLines } from '../model/text'
+import {
+  TEXT_FONT_STACKS,
+  TEXT_OUTLINE_WIDTH_RATIO,
+  TEXT_UNDERLINE_OFFSET_RATIO,
+  TEXT_UNDERLINE_WIDTH_RATIO,
+} from '../render/renderMap'
+import type { MapText } from '../model/text'
 
 /** Единица координат SVG: толщины стен/дверей остаются пропорциональными. */
 export const SVG_UNITS_PER_CELL = 64
@@ -40,6 +50,63 @@ function fmt(n: number): string {
   const formatted = n.toFixed(SVG_DECIMALS).replace(/\.?0+$/, '')
   if (formatted === '' || formatted === '-' || formatted === '-0') return '0'
   return formatted
+}
+
+/** Экранирование пользовательского текста для XML/SVG. */
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;')
+}
+
+function textFillXml(text: MapText, s: number): string {
+  const lines = splitTextLines(text.content)
+  if (lines.length === 0) return ''
+  // В SVG 1 клетка = SVG_UNITS_PER_CELL (64) единиц — совпадает с базовой
+  // клеткой размера шрифта, поэтому fontSize сразу в единицах SVG.
+  const fontSize = (text.style.fontSize * s) / SVG_UNITS_PER_CELL
+  const lineHeight = fontSize * TEXT_LINE_HEIGHT
+  const anchorX = text.x * s
+  const anchorY = text.y * s
+  const top = anchorY - ((lines.length - 1) * lineHeight) / 2
+  const outlineWidth = Math.max(2 * (s / SVG_UNITS_PER_CELL), fontSize * TEXT_OUTLINE_WIDTH_RATIO)
+  const underlineWidth = Math.max(1, fontSize * TEXT_UNDERLINE_WIDTH_RATIO)
+  const underlineOffset = fontSize * TEXT_UNDERLINE_OFFSET_RATIO
+  const boldFactor = text.style.bold ? 1.05 : 1
+  const textAnchor =
+    text.style.align === 'center' ? 'middle' : text.style.align === 'right' ? 'end' : 'start'
+  const fontStyle = text.style.italic ? 'italic' : 'normal'
+  const fontWeight = text.style.bold ? '700' : '400'
+  const family = escapeXml(TEXT_FONT_STACKS[text.style.fontFamily])
+  const parts: string[] = []
+
+  lines.forEach((line, index) => {
+    if (line.length === 0) return
+    const y = top + index * lineHeight
+    parts.push(
+      `<text x="${fmt(anchorX)}" y="${fmt(y)}" text-anchor="${textAnchor}" dominant-baseline="central" font-family="${family}" font-size="${fmt(fontSize)}" font-weight="${fontWeight}" font-style="${fontStyle}" fill="${TEXT_FILL_COLOR}" stroke="${TEXT_OUTLINE_COLOR}" stroke-width="${fmt(outlineWidth)}" stroke-linejoin="miter" stroke-miterlimit="2" paint-order="stroke">${escapeXml(line)}</text>`,
+    )
+    if (text.style.underline) {
+      const width = Array.from(line).length * fontSize * TEXT_CHAR_WIDTH_RATIO * boldFactor
+      const left =
+        text.style.align === 'center'
+          ? anchorX - width / 2
+          : text.style.align === 'right'
+            ? anchorX - width
+            : anchorX
+      const underlineY = y + underlineOffset
+      parts.push(
+        `<line x1="${fmt(left)}" y1="${fmt(underlineY)}" x2="${fmt(left + width)}" y2="${fmt(underlineY)}" stroke="${TEXT_OUTLINE_COLOR}" stroke-width="${fmt(outlineWidth)}"/>`,
+      )
+      parts.push(
+        `<line x1="${fmt(left)}" y1="${fmt(underlineY)}" x2="${fmt(left + width)}" y2="${fmt(underlineY)}" stroke="${TEXT_FILL_COLOR}" stroke-width="${fmt(underlineWidth)}"/>`,
+      )
+    }
+  })
+  return parts.join('\n')
 }
 
 /**
@@ -196,6 +263,12 @@ export function buildSvg(model: MapModel, options?: BuildSvgOptions): string {
         `<circle cx="${fmt(center.x)}" cy="${fmt(center.y)}" r="${markerRadius}" fill="${LIGHT_MARKER_COLOR}"/>`,
       )
     }
+  }
+
+  // Надписи — поверх всех слоёв (и поверх света при includeLight), как в canvas.
+  for (const text of model.texts) {
+    const xml = textFillXml(text, s)
+    if (xml) parts.push(xml)
   }
 
   parts.push('</svg>')

@@ -23,7 +23,8 @@
       "rect": "Rectangle",
       "polygon": "Polygon",
       "stairs": "Stairs",
-      "door": "Door"
+      "door": "Door",
+      "text": "Text"
     },
     "toolParams": {
       "label": "Tool settings",
@@ -35,9 +36,33 @@
       "texture": "Texture",
       "selectedObject": "Object selected",
       "selectedDoor": "Door selected",
+      "selectedText": "Text selected",
       "cursorHint": "Click — select, drag — move, Delete — remove",
       "panHint": "Hold and drag to pan the map",
-      "stairsHint": "Three clicks: start → base → far edge"
+      "stairsHint": "Three clicks: start → base → far edge",
+      "textHint": "Click the map to place a text label"
+    },
+    "textStyle": {
+      "label": "Text style",
+      "fontSize": "Font size",
+      "fontFamily": "Font",
+      "families": {
+        "sans": "Sans-serif",
+        "serif": "Serif",
+        "mono": "Monospace"
+      },
+      "align": "Alignment",
+      "alignLeft": "Align left",
+      "alignCenter": "Align center",
+      "alignRight": "Align right",
+      "bold": "Bold",
+      "italic": "Italic",
+      "underline": "Underline"
+    },
+    "textPopup": {
+      "label": "Text settings",
+      "content": "Text",
+      "placeholder": "Enter text…"
     },
     "doors": {
       "wooden": "Wooden",

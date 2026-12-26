@@ -1,4 +1,11 @@
-export type RecordedCall = { op: string; args: unknown[]; fillStyle: string }
+export type RecordedCall = {
+  op: string
+  args: unknown[]
+  fillStyle: string
+  font?: string
+  textAlign?: string
+  textBaseline?: string
+}
 
 export interface FakeCtx {
   canvas: { width: number; height: number }
@@ -8,6 +15,10 @@ export interface FakeCtx {
   lineWidth: number
   lineCap: string
   lineJoin: string
+  miterLimit: number
+  font: string
+  textAlign: string
+  textBaseline: string
   lastRotate: number
   imageSmoothingEnabled: boolean
   fillRect(...args: unknown[]): void
@@ -27,6 +38,9 @@ export interface FakeCtx {
   clip(...args: unknown[]): void
   translate(...args: unknown[]): void
   rotate(...args: unknown[]): void
+  fillText(...args: unknown[]): void
+  strokeText(...args: unknown[]): void
+  measureText(text: string): { width: number }
 }
 
 /** Фейковый 2D-контекст, записывающий вызовы для ассертов в тестах рендера. */
@@ -47,6 +61,10 @@ export function makeFakeCtx(
     lineWidth: 1,
     lineCap: 'butt',
     lineJoin: 'miter',
+    miterLimit: 10,
+    font: '10px sans-serif',
+    textAlign: 'left',
+    textBaseline: 'alphabetic',
     lastRotate: 0,
     imageSmoothingEnabled: true,
     fillRect(...args: unknown[]) {
@@ -100,6 +118,31 @@ export function makeFakeCtx(
     rotate(...args: unknown[]) {
       if (typeof args[0] === 'number') this.lastRotate = args[0]
       calls.push({ op: 'rotate', args, fillStyle: this.fillStyle })
+    },
+    fillText(...args: unknown[]) {
+      calls.push({
+        op: 'fillText',
+        args,
+        fillStyle: this.fillStyle,
+        font: this.font,
+        textAlign: this.textAlign,
+        textBaseline: this.textBaseline,
+      })
+    },
+    strokeText(...args: unknown[]) {
+      calls.push({
+        op: 'strokeText',
+        args,
+        fillStyle: this.strokeStyle,
+        font: this.font,
+        textAlign: this.textAlign,
+        textBaseline: this.textBaseline,
+      })
+    },
+    measureText(text: string) {
+      const match = /(\d+(?:\.\d+)?)px/.exec(this.font)
+      const fontSize = match ? Number(match[1]) : 10
+      return { width: text.length * fontSize * 0.6 }
     },
   }
   return { ctx: ctx as unknown as CanvasRenderingContext2D, calls, raw: ctx }

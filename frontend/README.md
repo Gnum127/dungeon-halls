@@ -1,32 +1,14 @@
-# React + TypeScript + Vite
+# frontend — SPA «Чертоги подземелий»
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19 + TypeScript + Vite. Запуск и команды — в корневом [README.md](../README.md).
 
-Currently, two official plugins are available:
+- Индекс документации — [docs/README.md](../docs/README.md)
+- Устройство кода — [docs/architecture.md](../docs/architecture.md)
+- Правила для кода — [docs/frontend-guidelines.md](../docs/frontend-guidelines.md)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Документация подсистем лежит рядом с кодом:
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+- `src/editor/render/sprites/README.md` — текстуры и манифест
+- `src/editor/print/README.md` — печать SVG/PDF
+- `src/generator/README.md` — алгоритмы генерации
+- `src/shared/README.md` — общие утилиты

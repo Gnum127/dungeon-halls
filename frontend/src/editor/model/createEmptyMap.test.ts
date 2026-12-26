@@ -8,7 +8,7 @@ import {
 import { createEmptyMap } from './createEmptyMap'
 import { MAP_VERSION } from './types'
 
-describe('createEmptyMap (v6)', () => {
+describe('createEmptyMap (v7)', () => {
   it('uses config defaults', () => {
     const model = createEmptyMap()
     expect(model.version).toBe(MAP_VERSION)
@@ -22,6 +22,7 @@ describe('createEmptyMap (v6)', () => {
     expect(model.doors).toEqual([])
     expect(model.stairs).toEqual([])
     expect(model.objects).toEqual([])
+    expect(model.texts).toEqual([])
     expect(model.lights).toEqual([])
   })
 

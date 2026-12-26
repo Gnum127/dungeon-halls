@@ -35,6 +35,7 @@ export function createEmptyMap(
     doors: [],
     stairs: [],
     objects: [],
+    texts: [],
     lights: [],
   }
 }
